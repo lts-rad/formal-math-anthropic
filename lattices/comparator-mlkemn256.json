@@ -1,0 +1,13 @@
+{
+  "challenge_module": "Challenge.MLKEMn256",
+  "solution_module": "Solution.MLKEMn256",
+  "theorem_names": [
+    "QL.MLKEMn256.lrr26_sharpened_mlkem_key_recovery"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

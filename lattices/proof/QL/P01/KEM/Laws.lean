@@ -350,7 +350,7 @@ private theorem absNorm_idealOf_le {s : Fin d → Negacyclic ℤ (2 ^ a)} (hs : 
   exact pow_le_pow_left₀ lattice.isLat.nd_pos.le (nd_idealOf_le hs fun i j => mod_cast hb i j) _
 
 /-- A fixed `(x, y)` with `x ≠ 0` small lies in `Λ_A` with small probability. -/
-private theorem prob_mem_qary_le [NeZero q] {z : Fin d ⊕ Fin m → Negacyclic ℤ (2 ^ a)} (hz : z ∘ Sum.inl ≠ 0) {b : ℕ}
+theorem prob_mem_qary_le [NeZero q] {z : Fin d ⊕ Fin m → Negacyclic ℤ (2 ^ a)} (hz : z ∘ Sum.inl ≠ 0) {b : ℕ}
     (hb : ∀ i j, |(z (.inl i)).coefficients j| ≤ b) :
     (unif _).real {A | z ∈ qary (q := q) A} ≤ ((b * √(2 ^ a : ℕ) / q : ℝ) ^ m) ^ 2 ^ a := by
   rw [prob_mem_qary, pow_right_comm, div_pow _ _ (2 ^ a)]

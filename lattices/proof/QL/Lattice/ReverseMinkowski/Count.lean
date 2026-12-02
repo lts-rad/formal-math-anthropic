@@ -6,11 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 module
 
 public import QL.Lattice.Euclid.Basic
+public import QL.Analysis.Fourier.Exp
+public import QL.Gauss.Subgauss.Basic
 import Mathlib.MeasureTheory.Function.L2Space
 import QL.Gauss.Subgauss.Moments
 import QL.Lattice.ReverseMinkowski.Approximation
 import QL.Lattice.ReverseMinkowski.Lift
 import QL.LinAlg.Euclid.Bessel
+import Mathlib.Data.Sym.Card
 
 /-! # The number of short vectors of a weakly stable lattice
 
@@ -50,6 +53,19 @@ private theorem span_factor_pow_le : span ℂ (range (factor e)) ^ d ≤ span �
   obtain ⟨g, rfl⟩ := Set.mem_pow.1 hf
   choose c hc using fun j => (g j).2
   exact ⟨c, by simp only [monomial, hc, List.prod_ofFn]⟩
+
+/-- Any degree-`≤ d` polynomial in `⟪w, x⟫` lies in the span of degree-`≤ d` monomials. -/
+private theorem poly_mem_span (hw : w ∈ span ℝ (range e)) (coeff : Fin (d + 1) → ℂ) :
+    (fun x => ∑ k : Fin (d + 1), coeff k * (⟪w, x⟫_ℝ : ℂ) ^ (k : ℕ)) ∈ span ℂ (range (monomial (d := d) e)) := by
+  have power (k : ℕ) (hk : k ≤ d) : (fun x => (⟪w, x⟫_ℝ : ℂ)) ^ k ∈ span ℂ (range (factor e)) ^ d := by
+    have padded := Submodule.mul_mem_mul (pow_mem_pow _ (inner_mem_span hw) k)
+      (pow_mem_pow (span ℂ (range (factor e))) (subset_span ⟨none, rfl⟩) (d - k))
+    rwa [← pow_add, Nat.add_sub_cancel' hk, factor, one_pow, mul_one] at padded
+  have expand : (fun x => ∑ k : Fin (d + 1), coeff k * (⟪w, x⟫_ℝ : ℂ) ^ (k : ℕ)) =
+      ∑ k : Fin (d + 1), coeff k • (fun x => (⟪w, x⟫_ℝ : ℂ)) ^ (k : ℕ) := by
+    ext x; simp [Finset.sum_apply]
+  rw [expand]
+  exact sum_mem fun k _ => smul_mem _ _ (span_factor_pow_le (power k (Nat.lt_succ_iff.1 k.2)))
 
 /-- The Taylor polynomial of degree `d` at `⟪w, x⟫` is a polynomial of degree at most `d`. -/
 private theorem eeTaylor_mem_span (hw : w ∈ span ℝ (range e)) :
@@ -159,5 +175,156 @@ theorem card_le [FiniteDimensional ℝ V] (h : IsDiscreteLattice L) (stable : �
   calc S.card = Fintype.card S := (Fintype.card_coe S).symm
     _ ≤ 2 * finrank ℂ P := (lift.orthonormal.comp _ Subtype.val_injective).card_le_two_mul_finrank P near
     _ ≤ 2 * (latticeRank L + 1) ^ d := by simpa using! finrank_range_le_card (R := ℂ) fun c => (memLp c).toLp
+
+omit [MeasurableSpace V] [BorelSpace V] in
+/-- Symmetric-monomial sharpening of `card_le`: because `monomial b c` is invariant under permuting the `d` factors,
+the span `P` has dimension at most `Nat.choose (latticeRank L + d) d` (instead of `(latticeRank L + 1) ^ d`), saving
+a full `d!` factor. -/
+theorem card_le_choose [FiniteDimensional ℝ V] (h : IsDiscreteLattice L) (stable : ∀ W ≤ L, 1 ≤ covolume W) {r : ℝ}
+    (hr : 1 ≤ r) (S : Finset L) (short : ∀ w ∈ S, ‖(w : V)‖ ≤ r) :
+    S.card ≤ 2 * Nat.choose (latticeRank L + ⌊100 * r ^ 2⌋₊) ⌊100 * r ^ 2⌋₊ := by
+  borelize V
+  obtain ⟨μ, lift⟩ := exists_isLift h stable
+  have := lift.prob
+  obtain ⟨b, hb⟩ := exists_isBasis h
+  set d := ⌊100 * r ^ 2⌋₊
+  have degree_pos : 0 < d := Nat.floor_pos.2 (by nlinarith)
+  have degree_large : 100 * r ^ 2 ≤ (d + 1 : ℕ) := by exact_mod_cast (Nat.lt_floor_add_one _).le
+  have memLp (c : Fin d → _) : MemLp (monomial b c) 2 μ := memLp_monomial lift.subgauss (by positivity) degree_pos c
+  let P := span ℂ (range fun c => (memLp c).toLp)
+  have : FiniteDimensional ℂ P := .span_of_finite ℂ (finite_range _)
+  have near (w : S) : ∃ q ∈ P, ‖character μ w - q‖ ^ 2 ≤ 1 / 2 := by
+    obtain ⟨q, mem, eq⟩ := exists_mem_span_toLp memLp
+      (eeTaylor_mem_span (span_subset_span ℤ ℝ _ (hb.spannedLattice_eq.ge w.1.2)))
+    refine ⟨q, mem, le_of_eq_of_le ?_
+      (integral_norm_sub_eeTaylor_sq_le lift.subgauss hr (short w w.2) degree_large)⟩
+    refine (norm_sq_eq_integral _).trans (integral_congr_ae ?_)
+    filter_upwards [Lp.coeFn_sub (character μ w) q, coeFn_character (μ := μ) w, eq] with x sub left right
+    rw [sub, Pi.sub_apply, left, right]
+  -- Factor `c ↦ (memLp c).toLp` through unordered `d`-tuples `Sym (Option (Fin (latticeRank L))) d`
+  let toSym (c : Fin d → Option (Fin (latticeRank L))) : Sym (Option (Fin (latticeRank L))) d :=
+    ⟨Multiset.ofList (List.ofFn c), by simp⟩
+  have hsym_surj : Function.Surjective toSym := by
+    intro ⟨m, hm⟩
+    obtain ⟨l, rfl⟩ := Quotient.exists_rep m
+    have hl : l.length = d := hm
+    refine ⟨fun j => l.get (j.cast hl.symm), ?_⟩
+    apply Subtype.ext
+    simp only [toSym]
+    congr 1
+    apply List.ext_get (by simp [hl])
+    intro i hi1 hi2
+    simp
+  have hmon_eq : ∀ c₁ c₂, toSym c₁ = toSym c₂ → monomial b c₁ = monomial b c₂ := by
+    intro c₁ c₂ hEq
+    have hm : Multiset.ofList (List.ofFn c₁) = Multiset.ofList (List.ofFn c₂) := congrArg Subtype.val hEq
+    funext x
+    have hprod (c : Fin d → Option (Fin (latticeRank L))) :
+        monomial b c x = (Multiset.map (fun o => factor b o x) (Multiset.ofList (List.ofFn c))).prod := by
+      simp only [monomial, Finset.prod_apply, Multiset.map_coe, Multiset.prod_coe,
+        List.map_ofFn, List.prod_ofFn]
+      rfl
+    rw [hprod c₁, hprod c₂, hm]
+  choose rep hrep using hsym_surj
+  have hrange : range (fun c => (memLp c).toLp) ⊆ range (fun s => (memLp (rep s)).toLp) := by
+    rintro _ ⟨c, rfl⟩
+    refine ⟨toSym c, ?_⟩
+    have hfun := hmon_eq (rep (toSym c)) c (hrep (toSym c))
+    exact Lp.ext (by
+      filter_upwards [MemLp.coeFn_toLp (memLp (rep (toSym c))), MemLp.coeFn_toLp (memLp c)] with x h1 h2
+      rw [h1, h2, hfun])
+  have : FiniteDimensional ℂ (span ℂ (range fun s => (memLp (rep s)).toLp)) :=
+    .span_of_finite ℂ (finite_range _)
+  have hfin : finrank ℂ P ≤ Fintype.card (Sym (Option (Fin (latticeRank L))) d) := by
+    calc
+      finrank ℂ P ≤ finrank ℂ (span ℂ (range fun s => (memLp (rep s)).toLp)) :=
+        Submodule.finrank_mono (Submodule.span_mono hrange)
+      _ ≤ Fintype.card (Sym (Option (Fin (latticeRank L))) d) :=
+        finrank_range_le_card (R := ℂ) fun s => (memLp (rep s)).toLp
+  have hcard : Fintype.card (Sym (Option (Fin (latticeRank L))) d) = Nat.choose (latticeRank L + d) d := by
+    rw [Sym.card_sym_eq_choose, Fintype.card_option, Fintype.card_fin]
+    congr 1
+    omega
+  calc S.card = Fintype.card S := (Fintype.card_coe S).symm
+    _ ≤ 2 * finrank ℂ P := (lift.orthonormal.comp _ Subtype.val_injective).card_le_two_mul_finrank P near
+    _ ≤ 2 * Nat.choose (latticeRank L + d) d := by
+          rw [← hcard]
+          exact Nat.mul_le_mul_left 2 hfin
+
+omit [MeasurableSpace V] [BorelSpace V] in
+/-- Generic symmetric-monomial short-vector bound: for any `d > 0`, if every character `ee ⟪w, x⟫` (`‖w‖ ≤ r`)
+can be approximated in `L²(μ)` within `1/2` by a degree-`≤ d` polynomial in `⟪w, x⟫` under any `√e`-subgaussian
+probability measure `μ`, then `S.card ≤ 2 * Nat.choose (latticeRank L + d) d`. -/
+theorem card_le_choose_of_poly [FiniteDimensional ℝ V] (h : IsDiscreteLattice L)
+    (stable : ∀ W ≤ L, 1 ≤ covolume W) {r : ℝ} {d : ℕ} (hd : 0 < d)
+    (hpoly : ∀ [MeasurableSpace V] [BorelSpace V] (μ : Measure V) [IsProbabilityMeasure μ],
+      Subgauss μ id √(exp 1) → ∀ w : V, ‖w‖ ≤ r →
+      ∃ coeff : Fin (d + 1) → ℂ,
+        ∫ x, ‖ee ⟪w, x⟫_ℝ - ∑ k : Fin (d + 1), coeff k * (⟪w, x⟫_ℝ : ℂ) ^ (k : ℕ)‖ ^ 2 ∂μ ≤ 1 / 2)
+    (S : Finset L) (short : ∀ w ∈ S, ‖(w : V)‖ ≤ r) :
+    S.card ≤ 2 * Nat.choose (latticeRank L + d) d := by
+  borelize V
+  obtain ⟨μ, lift⟩ := exists_isLift h stable
+  have := lift.prob
+  obtain ⟨b, hb⟩ := exists_isBasis h
+  have memLp (c : Fin d → _) : MemLp (monomial b c) 2 μ := memLp_monomial lift.subgauss (by positivity) hd c
+  let P := span ℂ (range fun c => (memLp c).toLp)
+  have : FiniteDimensional ℂ P := .span_of_finite ℂ (finite_range _)
+  have near (w : S) : ∃ q ∈ P, ‖character μ w - q‖ ^ 2 ≤ 1 / 2 := by
+    obtain ⟨coeff, happrox⟩ := hpoly μ lift.subgauss w (short w w.2)
+    obtain ⟨q, mem, eq⟩ := exists_mem_span_toLp memLp
+      (poly_mem_span (span_subset_span ℤ ℝ _ (hb.spannedLattice_eq.ge w.1.2)) coeff)
+    refine ⟨q, mem, le_of_eq_of_le ?_ happrox⟩
+    refine (norm_sq_eq_integral _).trans (integral_congr_ae ?_)
+    filter_upwards [Lp.coeFn_sub (character μ w) q, coeFn_character (μ := μ) w, eq] with x sub left right
+    rw [sub, Pi.sub_apply, left, right]
+  let toSym (c : Fin d → Option (Fin (latticeRank L))) : Sym (Option (Fin (latticeRank L))) d :=
+    ⟨Multiset.ofList (List.ofFn c), by simp⟩
+  have hsym_surj : Function.Surjective toSym := by
+    intro ⟨m, hm⟩
+    obtain ⟨l, rfl⟩ := Quotient.exists_rep m
+    have hl : l.length = d := hm
+    refine ⟨fun j => l.get (j.cast hl.symm), ?_⟩
+    apply Subtype.ext
+    simp only [toSym]
+    congr 1
+    apply List.ext_get (by simp [hl])
+    intro i hi1 hi2
+    simp
+  have hmon_eq : ∀ c₁ c₂, toSym c₁ = toSym c₂ → monomial b c₁ = monomial b c₂ := by
+    intro c₁ c₂ hEq
+    have hm : Multiset.ofList (List.ofFn c₁) = Multiset.ofList (List.ofFn c₂) := congrArg Subtype.val hEq
+    funext x
+    have hprod (c : Fin d → Option (Fin (latticeRank L))) :
+        monomial b c x = (Multiset.map (fun o => factor b o x) (Multiset.ofList (List.ofFn c))).prod := by
+      simp only [monomial, Finset.prod_apply, Multiset.map_coe, Multiset.prod_coe,
+        List.map_ofFn, List.prod_ofFn]
+      rfl
+    rw [hprod c₁, hprod c₂, hm]
+  choose rep hrep using hsym_surj
+  have hrange : range (fun c => (memLp c).toLp) ⊆ range (fun s => (memLp (rep s)).toLp) := by
+    rintro _ ⟨c, rfl⟩
+    refine ⟨toSym c, ?_⟩
+    have hfun := hmon_eq (rep (toSym c)) c (hrep (toSym c))
+    exact Lp.ext (by
+      filter_upwards [MemLp.coeFn_toLp (memLp (rep (toSym c))), MemLp.coeFn_toLp (memLp c)] with x h1 h2
+      rw [h1, h2, hfun])
+  have : FiniteDimensional ℂ (span ℂ (range fun s => (memLp (rep s)).toLp)) :=
+    .span_of_finite ℂ (finite_range _)
+  have hfin : finrank ℂ P ≤ Fintype.card (Sym (Option (Fin (latticeRank L))) d) := by
+    calc
+      finrank ℂ P ≤ finrank ℂ (span ℂ (range fun s => (memLp (rep s)).toLp)) :=
+        Submodule.finrank_mono (Submodule.span_mono hrange)
+      _ ≤ Fintype.card (Sym (Option (Fin (latticeRank L))) d) :=
+        finrank_range_le_card (R := ℂ) fun s => (memLp (rep s)).toLp
+  have hcard : Fintype.card (Sym (Option (Fin (latticeRank L))) d) = Nat.choose (latticeRank L + d) d := by
+    rw [Sym.card_sym_eq_choose, Fintype.card_option, Fintype.card_fin]
+    congr 1
+    omega
+  calc S.card = Fintype.card S := (Fintype.card_coe S).symm
+    _ ≤ 2 * finrank ℂ P := (lift.orthonormal.comp _ Subtype.val_injective).card_le_two_mul_finrank P near
+    _ ≤ 2 * Nat.choose (latticeRank L + d) d := by
+          rw [← hcard]
+          exact Nat.mul_le_mul_left 2 hfin
 
 end QL.ReverseMinkowski
