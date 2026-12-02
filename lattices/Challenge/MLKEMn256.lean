@@ -6,9 +6,10 @@ import PaperDefs.P01.MLKEMn256
 
 /-! # Pure Lattice-Geometry `ML-KEM` `n = 256` Challenge -/
 
-/-- `LRR26SharpenedMLKEMKeyRecovery`: pure `[LRR26]` reverse-Minkowski + Hermite–Mehler–Hubbard–Stratonovich
-sharpening lowering `P01`'s offline `MLKEMLike.keyRecovery` threshold from `n ≥ 2^29` down to
-**literal NIST `n ≥ 2^8 = 256`** across **all three** FIPS 203 parameter sets (`ML-KEM-512`, `ML-KEM-768`,
-`ML-KEM-1024`) with `≥ 93.75%` key recovery (`fraction := 2^(-n/64)`). -/
+/-- `LRR26SharpenedMLKEMKeyRecovery`: `[LRR26]` reverse-Minkowski + Hermite–Mehler–Hubbard–Stratonovich
+sharpening lowering `P01`'s offline `MLKEMLike.keyRecovery` degree threshold from `n ≥ 2^29` to
+`n ≥ 2^8 = 256` and tightening the bad-key fraction from `2^(-n/2^17)` to `2^(-n/2^6)` (`≥ 93.75%`
+recovery at `n = 256`) for all three FIPS 203 parameter sets and every prime `q ∈ [13 * n, 2 ^ n]`,
+with runtime bound `2 ^ (c * n.log2 ^ 2)` for an existentially quantified `c : ℕ`. -/
 theorem QL.MLKEMn256.lrr26_sharpened_mlkem_key_recovery :
     _root_.QL.MLKEMn256.LRR26SharpenedMLKEMKeyRecovery := by sorry

@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Anthropic, PBC. All rights reserved.
+Copyright (c) 2026. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-SPDX-License-Identifier: Apache-2.0
 -/
 module
 
@@ -23,20 +22,16 @@ import QL.NumberField.Cyclo.Divisors
 import Mathlib.Probability.Independence.Integration
 import all Init.Data.Nat.Power2.Basic
 
-/-! # Pure `[LRR26]` + Hermite–Mehler–Hubbard–Stratonovich Sharpening of `P01`'s Offline ML-KEM Key Recovery at Literal NIST `n ≥ 2^8 = 256`
+/-! # `[LRR26]` + Hermite–Mehler–Hubbard–Stratonovich Sharpening of Offline ML-KEM Key Recovery for `n ≥ 2^8 = 256`
 
-Using our Hermite–Mehler–Hubbard–Stratonovich reverse-Minkowski bound `QL.MLKEMn256.card_le_choose_38`
-(cutting `[LRR26]`'s polynomial degree constant from `100 → 38` via `HermiteApprox.lean`), fixed-secret
-uniqueness (`UniqueAt`), `orderOf (q : ZMod 512) ≥ 2` (`thetaQ ≤ √2`), and `ℓ₂`-ball Chernoff filtering for
-`ML-KEM-512` (`5 ‖(s,e)‖² ≤ 9 · 4n`), a single standard `P01` quantum program solves offline
-`Minimal.MLKEMLike.keyRecovery` (`oracle := nofun`) across **all three** NIST FIPS 203 parameter sets
-(`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`) starting at **literal NIST `n ≥ 2^8 = 256`** for all primes
-`q ∈ [13 n, 2^n]` (a **`2,097,152×` (`2^21×`)** drop from `P01`'s `n ≥ 2^29`, reducing `n.log2²` from
-`841 → 64`) with bad-key fraction **`2^(-n / 2^6)`** (`≥ 93.75%` recovery at `n = 256` even for worst-case
-`q = 2^256`, and `> 99% / > 99.95% / > 99.79%` at literal NIST `q = 3329`).
-
-*(Scope: pure lattice-geometry sharpening on `P01`'s standard unitary quantum machine; runtime bound
-remains existential `2^(c * n.log2²)` with `P01`'s unspecified constant `c`.)* -/
+Using `QL.MLKEMn256.card_le_choose_38` (degree constant `38` via `HermiteApprox.lean`), fixed-secret
+uniqueness (`UniqueAt`), `orderOf (q : ZMod 512) ≥ 2` (`thetaQ ≤ √2`), and `ℓ₂`-ball Chernoff filtering
+for `ML-KEM-512` (`5 ‖(s,e)‖² ≤ 9 · 4n`), constructs a `Minimal.QuantumProgram` (using `P01`'s unmodified
+machine type and `Minimal.MLKEMLike.keyRecovery` problem definition, with `keyText512Ball` for
+`ML-KEM-512`) solving offline key recovery (`oracle := nofun`) across all three FIPS 203 parameter sets
+(`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`) for every power-of-two `n ≥ 2^8 = 256` and every prime
+`q ∈ [13 * n, 2 ^ n]` with uniform bad-key fraction `2^(-n / 2^6)` (`≥ 93.75%` recovery at `n = 256`)
+and runtime bound `2 ^ (c * n.log2 ^ 2)` for an existentially quantified `c : ℕ` from `exists_runsTwice`. -/
 
 namespace QL.MLKEMn256
 
@@ -2643,11 +2638,10 @@ private theorem oracular_keyText' {k η₁ Q : ℕ} {γ₀ ε : ℚ} (num : ∀ 
   poly [Poly.rowsOf]
 
 set_option maxHeartbeats 800000 in
-/-- **Theorem #24**: Pure `[LRR26]` Reverse-Minkowski + Hermite–Mehler–Hubbard–Stratonovich Sharpening
-of `P01`'s Offline ML-KEM Key Recovery at **Literal NIST `n ≥ 2^8 = 256`** across **ALL THREE**
-NIST FIPS 203 parameter sets (`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`) — a **`2,097,152×` (`2^21×`)**
-reduction from `P01`'s `n ≥ 2^29` (`n.log2²: 841 → 64`), with bad-key fraction `2^(-n / 2^6)` (`≥ 93.75%`
-recovery at `n = 256` even for worst-case `q = 2^256`, and `> 99% / > 99.95% / > 99.79%` at `q = 3329`). -/
+/-- Sharpened offline ML-KEM key recovery for all power-of-two `n ≥ 2^8 = 256` and every prime
+`q ∈ [13 * n, 2 ^ n]` across all three `Minimal.MLKEMLike.parameterSets` (`ML-KEM-512`, `ML-KEM-768`,
+`ML-KEM-1024`), with uniform bad-key fraction `2^(-n / 2^6)` (`≥ 93.75%` recovery at `n = 256`) and
+runtime bound `2 ^ (c * n.log2 ^ 2)` for an existentially quantified `c : ℕ` from `exists_runsTwice`. -/
 public theorem lrr26_sharpened_mlkem_key_recovery : LRR26SharpenedMLKEMKeyRecovery := by
   obtain ⟨stop, _, budgeted⟩ := exists_budgeted
   have pos : 1 ≤ 25 := by decide

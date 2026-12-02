@@ -17,15 +17,17 @@ pure `[LRR26]` reverse-Minkowski / Hermite–Mehler–Hubbard–Stratonovich lat
 
 namespace QL.MLKEMn256
 
-/-- **Pure `[LRR26]` Reverse-Minkowski + Hermite–Mehler–Hubbard–Stratonovich Sharpened Offline ML-KEM Key Recovery
-at Literal NIST `n ≥ 2^8 = 256` Across ALL THREE NIST FIPS 203 Parameter Sets (`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`)**:
-Using `HermiteApprox` (`card_le_choose_38`, cutting `[LRR26]`'s polynomial degree constant from `100 → 38`),
-fixed-secret uniqueness (`UniqueAt`), `orderOf (q : ZMod 512) ≥ 2` (`thetaQ ≤ √2`), and `ℓ₂`-ball Chernoff
-filtering for `ML-KEM-512` (`5 ‖(s,e)‖² ≤ 9 · 4n`), one standard `P01` quantum program solves offline
-`Minimal.MLKEMLike.keyRecovery` (`oracle := nofun`) across **all three** NIST FIPS 203 parameter sets
-starting at **literal NIST `n ≥ 2^8 = 256`** (`2,097,152×` (`2^21×`) lower degree than `P01`'s `2^29`,
-`n.log2²: 841 → 64`, bad-key fraction `2^(-n / 2^6)` — i.e. `≥ 93.75%` full key recovery at `n = 256`
-even for worst-case `q = 2^256`, and `> 99% / > 99.95% / > 99.79%` at literal NIST `q = 3329`). -/
+/-- Sharpened `[LRR26]` reverse-Minkowski + Hermite–Mehler–Hubbard–Stratonovich offline ML-KEM
+key recovery for `n ≥ 2^8 = 256` across all three `Minimal.MLKEMLike.parameterSets`
+(`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`).
+
+Uses `P01`'s unmodified machine type (`Minimal.QuantumProgram`, `oracle := nofun`) and problem
+definition (`Minimal.MLKEMLike.keyRecovery`) with a new compiled program (using `keyText512Ball`
+for `ML-KEM-512`), `HermiteApprox` (`card_le_choose_38`, degree constant `38`), fixed-secret
+uniqueness (`UniqueAt`), and `orderOf (q : ZMod 512) ≥ 2` (`thetaQ ≤ √2`). Proves uniform bad-key
+fraction `2^(-n / 2^6)` (`≥ 93.75%` recovery at `n = 256`) for every power-of-two `n ≥ 2^8` and
+every prime `q ∈ [13 * n, 2 ^ n]`, with runtime bound `2 ^ (c * n.log2 ^ 2)` for an existentially
+quantified `c : ℕ` produced by `exists_runsTwice`. -/
 def LRR26SharpenedMLKEMKeyRecovery : Prop :=
   ∃ program : Minimal.QuantumProgram, ∃ c : ℕ,
     ∀ p ∈ Minimal.MLKEMLike.parameterSets,
@@ -34,9 +36,9 @@ def LRR26SharpenedMLKEMKeyRecovery : Prop :=
           (told := [n, p.rank]) (time := 2 ^ (c * n.log2 ^ 2))
           (fraction := 2 ^ (-(n : ℝ) / 2 ^ 6))
 
-/-- Formal check that `LRR26SharpenedMLKEMKeyRecovery` solves the exact same `P01` problem
+/-- One-way implication showing that `LRR26SharpenedMLKEMKeyRecovery` targets the same `P01` problem
 (`QL.Minimal.MLKEMLike.keyRecovery` on `QL.Minimal.MLKEMLike.parameterSets` with the same
-`QuantumProgram`, `told`, and `time` bound) and directly implies `P01`'s original
+`QuantumProgram` type, `told`, and `time` form) and directly implies `P01`'s
 `QL.Minimal.MLKEMLike.KeyRecoveryInFamiliesTheorem`. -/
 theorem LRR26SharpenedMLKEMKeyRecovery.implies_p01 :
     LRR26SharpenedMLKEMKeyRecovery → Minimal.MLKEMLike.KeyRecoveryInFamiliesTheorem := by
