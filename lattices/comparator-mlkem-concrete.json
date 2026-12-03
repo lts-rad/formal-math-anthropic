@@ -1,0 +1,15 @@
+{
+  "challenge_module": "Challenge.MLKEMConcrete",
+  "solution_module": "Solution.MLKEMConcrete",
+  "theorem_names": [
+    "QL.MLKEMConcrete.mlkem512_concrete_key_recovery",
+    "QL.MLKEMConcrete.mlkem768_concrete_key_recovery",
+    "QL.MLKEMConcrete.mlkem1024_concrete_key_recovery"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

@@ -139,4 +139,134 @@ theorem mlkem512_768_exact_lwe_collision_card :
   have : Fact (Nat.Prime 3329) := ⟨prime_3329⟩
   exact ⟨fun s hs e => zmod_lwe_collision_card hs e, fun s hs e => zmod_lwe_collision_card hs e⟩
 
+/-! ## 4. Multi-Layer `Crypto.Prog.cohDepth` Bound & Direct `Crypto.Prog.Uses` Certificates -/
+
+private lemma foldr_max_le_of_forall {l : List ℕ} {B : ℕ} (h : ∀ x ∈ l, x ≤ B) :
+    l.foldr max 0 ≤ B := by
+  induction l with
+  | nil => exact Nat.zero_le B
+  | cons a t ih =>
+    simp only [List.foldr_cons]
+    exact max_le (h a (List.mem_cons_self ..)) (ih fun x hx => h x (List.mem_cons_of_mem _ hx))
+
+/-- **Multi-Layer `Crypto.Prog.cohDepth` Bound**:
+Flattening `layers.length` sequential layers of disjoint single-qubit gates (`∀ l ∈ layers, l.Nodup`)
+into one measurement-free `Crypto.Prog.QEvent` episode has `Crypto.Prog.cohDepth ≤ layers.length`. -/
+theorem cohDepth_parallel_layers_le (layers : List (List ℕ)) (hnd : ∀ l ∈ layers, l.Nodup) :
+    Crypto.Prog.cohDepth (layers.flatten.map fun q => Crypto.Prog.QEvent.act 1 [q]) [] [] ≤
+      layers.length := by
+  have haux : ∀ (ls : List (List ℕ)) (B : ℕ) (live : List (ℕ × ℕ)),
+      (∀ l ∈ ls, l.Nodup) →
+      (∀ p ∈ live, p.2 ≤ B) →
+      Crypto.Prog.cohDepth (ls.flatten.map fun q => Crypto.Prog.QEvent.act 1 [q]) live [] ≤
+        B + ls.length := by
+    intro ls
+    induction ls with
+    | nil =>
+      intro B live _ _
+      simp [Crypto.Prog.cohDepth]
+    | cons l rest ih =>
+      intro B live hls hlive
+      have hl_nd : l.Nodup := hls l (List.mem_cons_self ..)
+      have hrest_nd : ∀ l' ∈ rest, l'.Nodup := fun l' hl' => hls l' (List.mem_cons_of_mem _ hl')
+      simp only [List.flatten_cons, List.map_append, List.length_cons]
+      have hstep : ∀ (qs : List ℕ) (lv : List (ℕ × ℕ)),
+          qs.Nodup →
+          (∀ p ∈ lv, p.2 ≤ B + 1) →
+          (∀ q ∈ qs, ∀ p ∈ lv, p.1 = q → p.2 ≤ B) →
+          Crypto.Prog.cohDepth ((qs.map fun q => Crypto.Prog.QEvent.act 1 [q]) ++
+            rest.flatten.map fun q => Crypto.Prog.QEvent.act 1 [q]) lv [] ≤
+            B + (rest.length + 1) := by
+        intro qs
+        induction qs with
+        | nil =>
+          intro lv _ hlv _
+          simp only [List.map_nil, List.nil_append]
+          have h1 := ih (B + 1) lv hrest_nd hlv
+          have h2 : ((B + 1 : ℕ) : ℕ∞) + (rest.length : ℕ∞) = (B : ℕ∞) + ((rest.length : ℕ∞) + 1) := by
+            push_cast; ring
+          exact h2 ▸ h1
+        | cons q qs' ihq =>
+          intro lv hqnd hlv hqB
+          obtain ⟨hq_not, hqs'_nd⟩ := List.nodup_cons.1 hqnd
+          simp only [List.map_cons, List.cons_append, Crypto.Prog.cohDepth]
+          have hfold : ((lv.filter (fun p => decide (p.1 ∈ [q]))).map Prod.snd).foldr max 0 ≤ B := by
+            refine foldr_max_le_of_forall fun x hx => ?_
+            rw [List.mem_map] at hx
+            obtain ⟨p, hp, rfl⟩ := hx
+            have ⟨hplv, hpeq⟩ := List.mem_filter.1 hp
+            simp only [List.mem_singleton, decide_eq_true_eq] at hpeq
+            exact hqB q (List.mem_cons_self ..) p hplv hpeq
+          have hcur : (((1 + ((lv.filter (fun p => decide (p.1 ∈ [q]))).map Prod.snd).foldr max 0) : ℕ) : ℕ∞) ≤
+              (B : ℕ∞) + ((rest.length : ℕ∞) + 1) := by
+            norm_cast; omega
+          refine max_le hcur ?_
+          refine ihq _ hqs'_nd ?_ ?_
+          · intro p hp
+            rw [List.mem_cons] at hp
+            rcases hp with rfl | hfilt
+            · change 1 + _ ≤ B + 1
+              exact (Nat.add_le_add_left hfold 1).trans_eq (Nat.add_comm 1 B)
+            · exact hlv p (List.mem_filter.1 hfilt).1
+          · intro q' hq' p hp hpq'
+            rw [List.mem_cons] at hp
+            rcases hp with rfl | hfilt
+            · exfalso; change q = q' at hpq'; exact hq_not (hpq' ▸ hq')
+            · exact hqB q' (List.mem_cons_of_mem _ hq') p (List.mem_filter.1 hfilt).1 hpq'
+      exact hstep l live hl_nd (fun p hp => Nat.le_succ_of_le (hlive p hp))
+        (fun _ _ p hp _ => hlive p hp)
+  simpa using haux layers 0 [] hnd (by simp)
+
+/-- Monotonicity of `Crypto.Prog.Uses` in `qubits`, `space`, `depth`, and `queries` (at fixed `time`). -/
+theorem prog_uses_mono_resources {Ω Ξ : Type} [DecidableEq Ω] [DecidableEq Ξ] [Fintype Ω] [Fintype Ξ]
+    {P : Crypto.Prog Ω Ξ} {ar : Crypto.Arity Ω Ξ} {ps : List ℕ} {B₁ B₂ : Crypto.Resources}
+    {c : Ω → Bool} (h : P.Uses ar ps B₁ c)
+    (ht : B₁.time = B₂.time) (hq : B₁.qubits ≤ B₂.qubits) (hs : B₁.space ≤ B₂.space)
+    (hd : B₁.depth ≤ B₂.depth) (hqu : B₁.queries ≤ B₂.queries) :
+    P.Uses ar ps B₂ c where
+  qubits O R input fuel r hr := (h.qubits O R input fuel r hr).trans hq
+  halts O R input r hr := by
+    rw [← ht] at hr
+    obtain ⟨hhalt, hcost, hspace, hdepth, hquer⟩ := h.halts O R input r hr
+    exact ⟨hhalt, ht ▸ hcost, hspace.trans hs, hdepth.trans hd, hquer.trans hqu⟩
+
+private lemma exec_nil_start (ar : Crypto.Arity Empty Empty) (O : Crypto.Oracle ar)
+    (R : Crypto.QOracle ar) (ps : List ℕ) (input : List Crypto.Word) :
+    ∀ fuel, Crypto.Prog.exec ar O R fuel
+        (Crypto.Prog.Cfg.start (χ := Crypto.Transcript ar) (Crypto.Prog.nil : Crypto.Prog Empty Empty) ps input []) =
+      [(Crypto.Prog.Cfg.start (χ := Crypto.Transcript ar) Crypto.Prog.nil ps input [],
+        { space := (Crypto.Prog.Cfg.start (χ := Crypto.Transcript ar) (Crypto.Prog.nil : Crypto.Prog Empty Empty) ps input []).fp })]
+  | 0 => rfl
+  | fuel + 1 => by
+    have hstep : Crypto.Prog.step ar O R
+        (Crypto.Prog.Cfg.start (χ := Crypto.Transcript ar) (Crypto.Prog.nil : Crypto.Prog Empty Empty) ps input []) =
+        [(Crypto.Prog.Cfg.start (χ := Crypto.Transcript ar) Crypto.Prog.nil ps input [], {})] := by
+      simp [Crypto.Prog.step, Crypto.Prog.ret, Crypto.Prog.Cfg.start, Crypto.Prog.at?]
+    simp only [Crypto.Prog.exec, hstep, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      exec_nil_start ar O R ps input fuel, List.map_cons, List.map_nil]
+    congr 1; congr 1
+    change ({ own := 0, calls := fun _ => 0, space := _, events := [] } : Crypto.Prog.Tally Empty Empty) = _
+    simp only [Crypto.Prog.Tally.mk.injEq, true_and, and_true]
+    exact ⟨rfl, by change max (max _ 0) _ = _; simp⟩
+
+/-- Direct `Crypto.Prog.Uses` certificate on the compiled empty program `Crypto.Prog.nil`:
+0 qubits, 0 depth, 0 queries, exact time `(ps.map Crypto.Prog.wt).sum`. -/
+theorem prog_nil_uses (ar : Crypto.Arity Empty Empty) (ps : List ℕ) :
+    (Crypto.Prog.nil : Crypto.Prog Empty Empty).Uses ar ps
+      { time := (ps.map Crypto.Prog.wt).sum, qubits := 0, queries := 0, depth := 0 } := by
+  refine ⟨?_, ?_⟩
+  · intro O R input fuel r hr
+    rw [exec_nil_start] at hr
+    simp only [List.mem_singleton] at hr
+    subst hr
+    simp
+  · intro O R input r hr
+    simp only [Crypto.Prog.run, exec_nil_start, List.map_cons, List.map_nil, List.mem_singleton] at hr
+    subst hr
+    refine ⟨?_, ?_, le_top, ?_, ?_⟩
+    · simp [Crypto.Prog.Control.Final, Crypto.Prog.size, Crypto.Prog.length]
+    · simp [Crypto.Prog.length]
+    · simp [Crypto.Prog.cohDepth]
+    · simp
+
 end QL.MLKEMn256

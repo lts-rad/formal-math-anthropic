@@ -5,13 +5,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import PaperDefs.P01.MLKEMn256
+public import QL.P01.MLWE.Lattice
+public import QL.P01.MLWE.Oracle
+public import QL.P01.MLWE.Uniform
+public import QLStatement.P01.Text.Two.Keys
+public import QL.Minimal.MLKEMLike
+import Mathlib.Tactic.NormNum.Prime
+import CryptoConsistency.Theorems.Resources
 import QL.MLKEMn256.HermiteApprox
-import QL.Minimal.MLKEMLike
 import QL.Lattice.ReverseMinkowski.RS24
 import QL.Lattice.ReverseMinkowski.Count
 import QL.Lattice.Euclid.Volume.Covolume
-import QL.P01.MLWE.Lattice
-import QL.P01.MLWE.Oracle
 import QL.P01.MLWE.EndNumbers
 import QL.P01.KEM.Key
 import QL.P01.KEM.Table
@@ -2790,5 +2794,271 @@ public theorem lrr26_sharpened_mlkem_key_recovery : LRR26SharpenedMLKEMKeyRecove
         (fun i j => short (secret i j)) fun i j => short (error i j)
       exact hdrop.trans (congrArg Matrix.of (KEM.rows_polys key.s))
     rw [read_eq, hsure l out, Matrix.of_apply]
+
+set_option maxHeartbeats 800000 in
+/-- Strengthened version of `lrr26_sharpened_mlkem_key_recovery` that additionally exposes the
+proved finite `Crypto.Prog.Uses` certificate (`time`, `qubits`, `space`, `queries := 0`) for the
+same closed, unconditional `Minimal.QuantumProgram`. -/
+public theorem lrr26_sharpened_mlkem_key_recovery_with_uses :
+    ∃ (program : Minimal.QuantumProgram) (c : ℕ),
+      ∀ p ∈ Minimal.MLKEMLike.parameterSets,
+        ∀ n ≥ 2 ^ 8, n.isPowerOfTwo →
+          ∀ q ∈ Set.Icc (13 * n) (2 ^ n), q.Prime →
+            program.Uses (Minimal.MLKEMLike.keyRecovery p n q).ar.withCoin [n, p.rank]
+              { time := 2 ^ (c * n.log2 ^ 2), qubits := 2 ^ (c * n.log2 ^ 2),
+                space := 2 ^ (c * n.log2 ^ 2), queries := 0 } Option.isSome ∧
+            program.SolvesAllInstancesButFraction (Minimal.MLKEMLike.keyRecovery p n q)
+              (told := [n, p.rank]) (time := 2 ^ (c * n.log2 ^ 2))
+              (fraction := 2 ^ (-(n : ℝ) / 2 ^ 6)) := by
+  obtain ⟨stop, _, hbudgeted⟩ := exists_budgeted
+  have pos : 1 ≤ 25 := by decide
+  obtain ⟨P, c, first, second, third⟩ := exists_runsTwice hbudgeted.certifies (r₁ := 2) (r₂ := 3) (r₃ := 4) pos
+    ((oracular_keyText512Ball pos).withoutFirstRow pos)
+    ((oracular_keyText' (k := 3) (η₁ := 2) (γ₀ := 105 / 100) (ε := 3 / 10)
+      (fun _ hq => numbers_768_256 hq) pos).withoutFirstRow pos)
+    ((oracular_keyText' (k := 4) (η₁ := 2) (γ₀ := 105 / 100) (ε := 11 / 40)
+      (fun _ hq => numbers_1024_256 hq) pos).withoutFirstRow pos)
+    (by decide) (by decide) (by decide)
+  have runs_512 : RunsTwice stop P c 2 ((2 + 1) ^ 2) (withoutFirstRow keyText512Ball) :=
+    first.mono (by decide)
+  have runs_768 : RunsTwice stop P c 3 ((3 + 1) ^ 2)
+      (withoutFirstRow (keyText 3 2 (105 / 100) (3 / 10))) :=
+    second.mono (by decide)
+  have runs_1024 : RunsTwice stop P c 4 ((4 + 1) ^ 2)
+      (withoutFirstRow (keyText 4 2 (105 / 100) (11 / 40))) :=
+    third
+  have uses_of_conducts : ∀ {r a : ℕ} {t : List Bool → Alg runSig (List Bool)} {N : ℕ},
+      1 ≤ a → Conducts P [2 ^ a, r] N t → N ≤ 2 ^ (c * a ^ 2) →
+      P.long.withCoin.Uses Crypto.Arity.empty.withCoin [2 ^ a, r]
+        { time := 2 ^ (c * a ^ 2), qubits := 2 ^ (c * a ^ 2),
+          space := 2 ^ (c * a ^ 2), queries := 0 } Option.isSome := by
+    intro r a t N _ hcond hNT
+    have hbase := (hcond.halts hNT).uses_withCoin_qubits hNT Option.isSome
+    refine ⟨hbase.qubits, fun O R input res hres => ?_⟩
+    obtain ⟨hhalt, hcost, -, hdepth, -⟩ := hbase.halts O R input res hres
+    refine ⟨hhalt, hcost, ?_, hdepth, ?_⟩
+    · exact Nat.cast_le.2 ((Crypto.Prog.space_le_cost _ _ _ _ _ res hres).trans hcost)
+    · have hzero : (∑ o : Crypto.Adjoin Empty ⊕ Empty with
+          Option.isSome (o.elim id Crypto.Arity.empty.withCoin.emb), res.calls o) = 0 := by
+        refine Finset.sum_eq_zero fun o ho => ?_
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ho
+        rcases o with (⟨⟩ | ⟨⟨⟩⟩) | ⟨⟨⟩⟩
+        simp at ho
+      simp [hzero]
+  refine ⟨P.long.withCoin, c, ?_⟩
+  intro p hp n hn hpow q hq prime
+  unfold Nat.isPowerOfTwo at hpow
+  obtain ⟨a, rfl⟩ := hpow
+  have ha : 8 ≤ a := (Nat.pow_le_pow_iff_right one_lt_two).1 hn
+  obtain ⟨low, high⟩ := hq
+  have : NeZero q := ⟨prime.ne_zero⟩
+  have hlog2_eq : (2 ^ a).log2 = a := Nat.log2_two_pow
+  rw [hlog2_eq]
+  simp only [parameterSets, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl
+  · obtain ⟨N, hcond, hle⟩ := runs_512.conducts a
+    refine ⟨uses_of_conducts (by omega) hcond (hle (by omega)), ?_⟩
+    obtain ⟨input, output⟩ := room_le (D := 2) (m := 2) (R := 2) (n := 2 ^ a) (κ := 2 ^ a)
+      (le_of_eq_of_le (by ring) (runs_512.room a))
+    have num := numbers_512_256 prime.two_le
+    have lt : 3 < q := by
+      have : 256 ≤ 2 ^ a := Nat.pow_le_pow_right two_pos ha; omega
+    have hpow64 : (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / 2 ^ 6) = (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / (64 : ℕ)) := by
+      norm_num
+    rw [hpow64]
+    refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+      (count_le_512_256 ha prime low (log2_le high)
+        (draws_key' (p := ⟨2, 3, 2, 10, 4⟩) (n := 2 ^ a) (q := q))
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        fun key contains uniq hball => ?_)
+    rw [successProb_winScore P.long _ _ key (win := fun key y => ∀ i j, read (2 ^ a) y i j = key.s i j)]
+    refine le_trans (by norm_num) (runs_512.output hbudgeted.certifies (by omega) output ?_)
+    rintro _ ⟨l, out, rfl⟩ i j
+    have fits : Fits (2 ^ a) q := fits_of_le NeZero.one_le high
+    have secret : CoefLe 3 (KEM.rows (polys key.s)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have error : CoefLe 3 (KEM.rows (polys key.e)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have hsure :
+        (keyText512Ball a (2 ^ a)
+          (inputBits (P.words [2 ^ a, 2]) key.instanceWord.words)).Sure filtAns fun l' =>
+          MatrixInMemory.mat (κ := 2 ^ a) (r := 2) (c := 2 ^ a) (word _ (l'.drop (64 * 2 ^ a * 2 ^ a))) =
+            .of key.s := by
+      rw [keyText512Ball, onInstance_words key.instanceWord input (key.mat_modulus high) num.two_le,
+        key.matOfRows_instanceWord high, key.modQ_t high]
+      refine (listPick_solution num num.two_le contains ⟨secret, error, hball⟩).mono ?_
+      rintro _ ⟨⟨s, e⟩, solves, hok, rfl⟩
+      obtain ⟨rfl, rfl⟩ := uniq s e solves hok
+      have short {x : ℤ} (hx : |x| ≤ 3) : |x| < 2 ^ (64 * 2 ^ a - 1) :=
+        hx.trans_lt (by exact_mod_cast lt.trans fits.lt)
+      have hdrop := mat_drop_keyBits (d := 2) (m := 2) (n := 2 ^ a) (κ := 2 ^ a)
+        (x := MLWE.rowsOf (polys key.s, polys key.e)) fits.pos
+        (fun i j => short (secret i j)) fun i j => short (error i j)
+      exact hdrop.trans (congrArg Matrix.of (KEM.rows_polys key.s))
+    rw [read_eq, hsure l out, Matrix.of_apply]
+  · obtain ⟨N, hcond, hle⟩ := runs_768.conducts a
+    refine ⟨uses_of_conducts (by omega) hcond (hle (by omega)), ?_⟩
+    obtain ⟨input, output⟩ := room_le (D := 3) (m := 3) (R := 3) (n := 2 ^ a) (κ := 2 ^ a)
+      (le_of_eq_of_le (by ring) (runs_768.room a))
+    have num := numbers_768_256 prime.two_le
+    have lt : 2 < q := by
+      have : 256 ≤ 2 ^ a := Nat.pow_le_pow_right two_pos ha; omega
+    have hpow64 : (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / 2 ^ 6) = (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / (64 : ℕ)) := by
+      norm_num
+    rw [hpow64]
+    refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+      (count_le_768_256 ha prime low (log2_le high)
+        (draws_key' (p := ⟨3, 2, 2, 10, 4⟩) (n := 2 ^ a) (q := q))
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        fun key contains uniq => ?_)
+    rw [successProb_winScore P.long _ _ key (win := fun key y => ∀ i j, read (2 ^ a) y i j = key.s i j)]
+    refine le_trans (by norm_num) (runs_768.output hbudgeted.certifies (by omega) output ?_)
+    rintro _ ⟨l, out, rfl⟩ i j
+    have fits : Fits (2 ^ a) q := fits_of_le NeZero.one_le high
+    have secret : CoefLe 2 (KEM.rows (polys key.s)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have error : CoefLe 2 (KEM.rows (polys key.e)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have hsure :
+        (keyText 3 2 (105 / 100) (3 / 10) a (2 ^ a)
+          (inputBits (P.words [2 ^ a, 3]) key.instanceWord.words)).Sure filtAns fun l' =>
+          MatrixInMemory.mat (κ := 2 ^ a) (r := 3) (c := 2 ^ a) (word _ (l'.drop (64 * 2 ^ a * 2 ^ a))) =
+            .of key.s := by
+      rw [MLKEMLike.keyText, onInstance_words key.instanceWord input (key.mat_modulus high) num.two_le,
+        key.matOfRows_instanceWord high, key.modQ_t high]
+      refine (listPick_solution num num.two_le contains ⟨secret, error⟩).mono ?_
+      rintro _ ⟨⟨s, e⟩, solves, ⟨hs, he⟩, rfl⟩
+      obtain ⟨rfl, rfl⟩ := uniq s e solves hs he
+      have short {x : ℤ} (hx : |x| ≤ 2) : |x| < 2 ^ (64 * 2 ^ a - 1) :=
+        hx.trans_lt (by exact_mod_cast lt.trans fits.lt)
+      have hdrop := mat_drop_keyBits (d := 3) (m := 3) (n := 2 ^ a) (κ := 2 ^ a)
+        (x := MLWE.rowsOf (polys key.s, polys key.e)) fits.pos
+        (fun i j => short (secret i j)) fun i j => short (error i j)
+      exact hdrop.trans (congrArg Matrix.of (KEM.rows_polys key.s))
+    rw [read_eq, hsure l out, Matrix.of_apply]
+  · obtain ⟨N, hcond, hle⟩ := runs_1024.conducts a
+    refine ⟨uses_of_conducts (by omega) hcond (hle (by omega)), ?_⟩
+    obtain ⟨input, output⟩ := room_le (D := 4) (m := 4) (R := 4) (n := 2 ^ a) (κ := 2 ^ a)
+      (le_of_eq_of_le (by ring) (runs_1024.room a))
+    have num := numbers_1024_256 prime.two_le
+    have lt : 2 < q := by
+      have : 256 ≤ 2 ^ a := Nat.pow_le_pow_right two_pos ha; omega
+    have hpow64 : (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / 2 ^ 6) = (2 : ℝ) ^ (-((2 ^ a : ℕ) : ℝ) / (64 : ℕ)) := by
+      norm_num
+    rw [hpow64]
+    refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+      (count_le_1024_256 ha prime low (log2_le high)
+        (draws_key' (p := ⟨4, 2, 2, 11, 5⟩) (n := 2 ^ a) (q := q))
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+        fun key contains uniq => ?_)
+    rw [successProb_winScore P.long _ _ key (win := fun key y => ∀ i j, read (2 ^ a) y i j = key.s i j)]
+    refine le_trans (by norm_num) (runs_1024.output hbudgeted.certifies (by omega) output ?_)
+    rintro _ ⟨l, out, rfl⟩ i j
+    have fits : Fits (2 ^ a) q := fits_of_le NeZero.one_le high
+    have secret : CoefLe 2 (KEM.rows (polys key.s)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have error : CoefLe 2 (KEM.rows (polys key.e)) := by
+      rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _
+    have hsure :
+        (keyText 4 2 (105 / 100) (11 / 40) a (2 ^ a)
+          (inputBits (P.words [2 ^ a, 4]) key.instanceWord.words)).Sure filtAns fun l' =>
+          MatrixInMemory.mat (κ := 2 ^ a) (r := 4) (c := 2 ^ a) (word _ (l'.drop (64 * 2 ^ a * 2 ^ a))) =
+            .of key.s := by
+      rw [MLKEMLike.keyText, onInstance_words key.instanceWord input (key.mat_modulus high) num.two_le,
+        key.matOfRows_instanceWord high, key.modQ_t high]
+      refine (listPick_solution num num.two_le contains ⟨secret, error⟩).mono ?_
+      rintro _ ⟨⟨s, e⟩, solves, ⟨hs, he⟩, rfl⟩
+      obtain ⟨rfl, rfl⟩ := uniq s e solves hs he
+      have short {x : ℤ} (hx : |x| ≤ 2) : |x| < 2 ^ (64 * 2 ^ a - 1) :=
+        hx.trans_lt (by exact_mod_cast lt.trans fits.lt)
+      have hdrop := mat_drop_keyBits (d := 4) (m := 4) (n := 2 ^ a) (κ := 2 ^ a)
+        (x := MLWE.rowsOf (polys key.s, polys key.e)) fits.pos
+        (fun i j => short (secret i j)) fun i j => short (error i j)
+      exact hdrop.trans (congrArg Matrix.of (KEM.rows_polys key.s))
+    rw [read_eq, hsure l out, Matrix.of_apply]
+
+/-- Bad-key fraction bound (`≤ 1/16`) at literal NIST `ML-KEM-512`, `n = 256, q = 3329`:
+on all but at most `1/16` of `key : KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329`, `MLWE.listDecode`
+deterministically (`Sure filtAns`) returns a list containing `(polys key.s, polys key.e)`. -/
+public theorem mlkem3329_bad_key_fraction_512 :
+    haveI : NeZero 3329 := ⟨by decide⟩
+    ForAllButFraction (1 / 16 : ℝ) fun key : KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329 =>
+      let A := matrixOf key.A
+      let s := polys key.s
+      let e := polys key.e
+      (MLWE.listDecode A (MLWE.sample A s e) 1 (105 / 100) (12 / 25)).Sure filtAns
+        (MLWE.Contains (105 / 100 : ℚ) (s, e)) := by
+  classical
+  have prime : Nat.Prime 3329 := by norm_num
+  have : NeZero 3329 := ⟨prime.ne_zero⟩
+  have low : 13 * 2 ^ 8 ≤ 3329 := by norm_num
+  have high : 3329 ≤ 2 ^ (2 ^ 8) := by
+    calc (3329 : ℕ) ≤ 2 ^ 12 := by norm_num
+      _ ≤ 2 ^ (2 ^ 8) := Nat.pow_le_pow_right two_pos (by norm_num)
+  have h16 : (1 / 16 : ℝ) = (2 : ℝ) ^ (-((2 ^ 8 : ℕ) : ℝ) / (64 : ℕ)) := by norm_num
+  rw [h16]
+  refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+    (count_le_512_256 (a := 8) (q := 3329) le_rfl prime low (log2_le high)
+      (draws_key' (p := ⟨2, 3, 2, 10, 4⟩) (n := 2 ^ 8) (q := 3329))
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      fun _ contains _ _ => contains)
+
+/-- Bad-key fraction bound (`≤ 1/16`) at literal NIST `ML-KEM-768`, `n = 256, q = 3329`:
+on all but at most `1/16` of `key : KeyCoins ⟨3, 2, 2, 10, 4⟩ 256 3329`, `MLWE.listDecode`
+deterministically (`Sure filtAns`) returns a list containing `(polys key.s, polys key.e)`. -/
+public theorem mlkem3329_bad_key_fraction_768 :
+    haveI : NeZero 3329 := ⟨by decide⟩
+    ForAllButFraction (1 / 16 : ℝ) fun key : KeyCoins ⟨3, 2, 2, 10, 4⟩ 256 3329 =>
+      let A := matrixOf key.A
+      let s := polys key.s
+      let e := polys key.e
+      (MLWE.listDecode A (MLWE.sample A s e) 1 (105 / 100) (3 / 10)).Sure filtAns
+        (MLWE.Contains (105 / 100 : ℚ) (s, e)) := by
+  classical
+  have prime : Nat.Prime 3329 := by norm_num
+  have : NeZero 3329 := ⟨prime.ne_zero⟩
+  have low : 13 * 2 ^ 8 ≤ 3329 := by norm_num
+  have high : 3329 ≤ 2 ^ (2 ^ 8) := by
+    calc (3329 : ℕ) ≤ 2 ^ 12 := by norm_num
+      _ ≤ 2 ^ (2 ^ 8) := Nat.pow_le_pow_right two_pos (by norm_num)
+  have h16 : (1 / 16 : ℝ) = (2 : ℝ) ^ (-((2 ^ 8 : ℕ) : ℝ) / (64 : ℕ)) := by norm_num
+  rw [h16]
+  refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+    (count_le_768_256 (a := 8) (q := 3329) le_rfl prime low (log2_le high)
+      (draws_key' (p := ⟨3, 2, 2, 10, 4⟩) (n := 2 ^ 8) (q := 3329))
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      fun _ contains _ => contains)
+
+/-- Bad-key fraction bound (`≤ 1/16`) at literal NIST `ML-KEM-1024`, `n = 256, q = 3329`:
+on all but at most `1/16` of `key : KeyCoins ⟨4, 2, 2, 11, 5⟩ 256 3329`, `MLWE.listDecode`
+deterministically (`Sure filtAns`) returns a list containing `(polys key.s, polys key.e)`. -/
+public theorem mlkem3329_bad_key_fraction_1024 :
+    haveI : NeZero 3329 := ⟨by decide⟩
+    ForAllButFraction (1 / 16 : ℝ) fun key : KeyCoins ⟨4, 2, 2, 11, 5⟩ 256 3329 =>
+      let A := matrixOf key.A
+      let s := polys key.s
+      let e := polys key.e
+      (MLWE.listDecode A (MLWE.sample A s e) 1 (105 / 100) (11 / 40)).Sure filtAns
+        (MLWE.Contains (105 / 100 : ℚ) (s, e)) := by
+  classical
+  have prime : Nat.Prime 3329 := by norm_num
+  have : NeZero 3329 := ⟨prime.ne_zero⟩
+  have low : 13 * 2 ^ 8 ≤ 3329 := by norm_num
+  have high : 3329 ≤ 2 ^ (2 ^ 8) := by
+    calc (3329 : ℕ) ≤ 2 ^ 12 := by norm_num
+      _ ≤ 2 ^ (2 ^ 8) := Nat.pow_le_pow_right two_pos (by norm_num)
+  have h16 : (1 / 16 : ℝ) = (2 : ℝ) ^ (-((2 ^ 8 : ℕ) : ℝ) / (64 : ℕ)) := by norm_num
+  rw [h16]
+  refine forAllButFraction_of_pow_le (le_refl (64 : ℝ))
+    (count_le_1024_256 (a := 8) (q := 3329) le_rfl prime low (log2_le high)
+      (draws_key' (p := ⟨4, 2, 2, 11, 5⟩) (n := 2 ^ 8) (q := 3329))
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      (fun key => by rw [KEM.rows_polys]; exact fun _ _ => abs_centeredBinomial_le _)
+      fun _ contains _ => contains)
 
 end QL.MLKEMn256

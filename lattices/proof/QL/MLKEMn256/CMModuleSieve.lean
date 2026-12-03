@@ -5,6 +5,7 @@ module
 
 public import QL.MLKEMn256.RealP01Sieve
 public import QL.P01.Eight.Isometry.CM
+public import QL.P01.Claims.Isometries
 
 /-!
 # Tightened `P01` Module-Lattice (`End_R`) Sieve: `D = u^2 * n` via Corollary 39.8
@@ -81,7 +82,7 @@ theorem cm_genQuery_centralTower_finds_generators {r u n : ℕ} {ι : Type} [Fin
     (hA : IsALattice bar S Λ ρ) (hφ : IsStdIso bar b u S Λ ρ φ)
     {q : GenQuery r ι} (h : q.Valid)
     (hL : q.L = Λ) (hN : q.N = Λ) (hΩ : Pair.endStr q.Ω = mulStr b ρ) (hμ : q.μ = [])
-    {start : Preparation (V q.n)} {δ₀ : ℝ} {a : ℕ}
+    {start : Preparation (F2.V q.n)} {δ₀ : ℝ} {a : ℕ}
     (hstart : start.Near (regular h.code) h.H δ₀)
     (once : start.circuit.Applies a 1 1) :
     let ℓ := Adjoint.len q.μ q.Rsq
@@ -269,5 +270,109 @@ theorem cm_genQuery_nist_sz_under_2p200 {r u : ℕ} {ι : Type} [Fintype ι] [De
       simp only [GenQuery.sz, hD, hμ]
       exact sz_nil_mono_kap hkap
     exact lt_of_le_of_lt hle cm_nist_sz_under_2p200.2.2.2.1
+
+/-! ## 4. Discharging `hstart` and `once` from `P01`'s `GenFamily.source` (`copy_staged`) -/
+
+/-- Discharges `hstart` (`src.near_embedded j`) and `once` (`applies_embedded`) directly from
+`P01`'s `Stab.Source` (as produced by `GenFamily.source` via `copy_staged`), wiring into
+`cm_genQuery_centralTower_finds_generators` on `P01`'s real CM group `q.Γ` with zero `hS`, `hC`,
+`hstart`, or `once` hypotheses. -/
+theorem cm_source_centralTower_finds_generators
+    {Q : QCtx} {r : Q.par.ι → ℕ} {ι : Q.all.ι → Type}
+    [∀ j, Fintype (ι j)] [∀ j, DecidableEq (ι j)] [∀ j, Enumeration (ι j)]
+    {u n : ℕ} {A : Type} [CommRing A] {bar : A ≃+* A} {b : Module.Basis (Fin n) ℤ A}
+    {q : ∀ j, GenQuery (r (Q.π j)) (ι j)} (hv : ∀ j, (q j).Valid)
+    {S : ∀ j, Matrix (ι j) (ι j) ℚ} {Λ : ∀ j, Submodule ℤ (ι j → ℚ)}
+    {ρ : ∀ j, A →+* Matrix (ι j) (ι j) ℚ} {φm : ∀ j, Matrix (Fin u × Fin n) (ι j) ℚ}
+    (hA : ∀ j, IsALattice bar (S j) (Λ j) (ρ j))
+    (hφm : ∀ j, IsStdIso bar b u (S j) (Λ j) (ρ j) (φm j))
+    (hL : ∀ j, (q j).L = Λ j) (hN : ∀ j, (q j).N = Λ j)
+    (hΩ : ∀ j, Pair.endStr (q j).Ω = mulStr b (ρ j)) (hμ : ∀ j, (q j).μ = [])
+    {nQ : Q.par.ι → ℕ} (hnQ : ∀ j, nQ (Q.π j) = (q j).n)
+    {Λreg : Q.all.ι → Type} [∀ j, Fintype (Λreg j)] [∀ j, DecidableEq (Λreg j)] [∀ j, Enc (Λreg j)]
+    {U : ∀ j, F2.V (nQ (Q.π j)) → Staged (Λreg j) (Λreg j)}
+    {prep : ∀ j, Staged Unit (Λreg j)} {ε₁ : Q.all.ι → ℝ}
+    (src : Source Q (fun j => (hv j).code.trans (Equiv.cast (congrArg F2.V (hnQ j).symm)))
+      U prep (fun j => (hv j).H) ε₁)
+    (j : Q.all.ι) :
+    let e := (hv j).code.trans (Equiv.cast (congrArg F2.V (hnQ j).symm))
+    let ℓ := Adjoint.len (q j).μ (q j).Rsq
+    let μ := gens (q j).D (q j).μ
+    let start := embedded (U j) (prep j)
+    let copies : ℕ := ∑ l ∈ Finset.range ℓ, Stab.muBar ℓ μ * (1 + muBelow μ l) * towerWidth μ ℓ (ℓ - 1 - l)
+    (q j).D = u ^ 2 * n ∧
+    ((Strings.of e).find ℓ (fun k z => e ((q j).φ k z))
+        (centralTower e ℓ (q j).φ start)).circuit.Applies prepName copies copies ∧
+    ∃ K, ((Strings.of e).find ℓ (fun k z => e ((q j).φ k z))
+        (centralTower e ℓ (q j).φ start)).HasLaw K ∧
+      FindsGenerators e K (hv j).H (muBelow μ ℓ)
+        (1 / 16 +
+          ((Stab.muBar ℓ μ : ℕ) : ℝ) *
+            ∑ l ∈ Finset.range ℓ,
+              (1 + (muBelow μ l : ℝ)) *
+                ((towerWidth μ ℓ (ℓ - 1 - l) : ℕ) * ε₁ j)) := by
+  obtain ⟨hD, _, _, hS, hC⟩ :=
+    cm_genQuery_rank_and_series (hA j) (hφm j) (hv j) (hL j) (hN j) (hΩ j) (hμ j)
+  have hcent : ∀ k < Adjoint.len (q j).μ (q j).Rsq,
+      Central (chainLayer (q j).L (q j).N (Pair.endStr (q j).Ω) (kap (q j).Rsq)
+        (q j).term (q j).μ.length k)
+        (chainLayer (q j).L (q j).N (Pair.endStr (q j).Ω) (kap (q j).Rsq)
+          (q j).term (q j).μ.length (k + 1)) :=
+    fun k hk => hC k hk
+  have hstart := src.near_embedded j
+  have once := applies_embedded (src.plain j).1 (src.plain j).2
+  exact ⟨hD,
+    centralTower_find_copies ((hv j).code.trans (Equiv.cast (congrArg F2.V (hnQ j).symm)))
+      (Adjoint.len (q j).μ (q j).Rsq) (q j).φ once,
+    centralTower_finds_generators ((hv j).code.trans (Equiv.cast (congrArg F2.V (hnQ j).symm)))
+      hS hcent hstart⟩
+
+/-! ## 5. Concrete `IsALattice`, `IsStdIso`, and `finrank_rr_mulStr` on Literal `Negacyclic ℤ 256` -/
+
+/-- Complex conjugation `ζ ↦ ζ⁻¹` as a ring automorphism of `Negacyclic ℤ 256 = ℤ[X]/(X^256 + 1)`. -/
+noncomputable def negacyclic256Conj : Negacyclic ℤ 256 ≃+* Negacyclic ℤ 256 :=
+  RingEquiv.ofRingHom (Negacyclic.conjugate (S := ℤ) (N := 256) : _ →+* _)
+    (Negacyclic.conjugate (S := ℤ) (N := 256) : _ →+* _)
+    (RingHom.ext Negacyclic.conjugate_conjugate)
+    (RingHom.ext Negacyclic.conjugate_conjugate)
+
+/-- `Negacyclic ℤ 256` with `negacyclic256Conj` is a connected CM-order of rank `256`. -/
+theorem negacyclic256_isCMOrder :
+    IsCMOrder 256 negacyclic256Conj ∧ IsConnected (Negacyclic ℤ 256) := by
+  simpa [negacyclic256Conj] using
+    QL.Iso.isCMOrder_cyclotomic (a := 8) (bar := negacyclic256Conj) (fun _ => rfl)
+
+/-- Concrete `IsALattice`, `IsStdIso`, and exact `End_R` rank `D = u^2 * 256` on the literal
+ML-KEM ring `Negacyclic ℤ 256 = ℤ[X]/(X^256 + 1)` for any module rank `u` — instantiated to
+`ML-KEM-512` (`u = 4, D = 4096`), `ML-KEM-768` (`u = 6, D = 9216`), and
+`ML-KEM-1024` (`u = 8, D = 16384`). -/
+theorem mlkem_negacyclic256_cm_lattice_and_rank (u : ℕ) :
+    let b := Negacyclic.basis ℤ 256
+    let S := copies u (Fin 256) (traceForm negacyclic256Conj b)
+    let Λ := integerVectors (Fin u × Fin 256)
+    let ρ := (copies u (Fin 256)).comp (Eight.regular b)
+    IsALattice negacyclic256Conj S Λ ρ ∧
+    IsStdIso negacyclic256Conj b u S Λ ρ 1 ∧
+    Module.finrank ℤ (rr Λ Λ (mulStr b ρ)) = u ^ 2 * 256 := by
+  intro b S Λ ρ
+  have hlat : IsALattice negacyclic256Conj S Λ ρ :=
+    (negacyclic256_isCMOrder.1.standard b).copies u
+  have hiso : IsStdIso negacyclic256Conj b u S Λ ρ 1 :=
+    ⟨⟨by simp [S], by simp [Pair.act, Λ]⟩, fun a => by simp [ρ]⟩
+  exact ⟨hlat, hiso, finrank_rr_mulStr hlat hiso⟩
+
+/-- Concrete `End_R` ranks for literal `ML-KEM-512` (`u = 4 → D = 4096`),
+`ML-KEM-768` (`u = 6 → D = 9216`), and `ML-KEM-1024` (`u = 8 → D = 16384`) on `Negacyclic ℤ 256`. -/
+theorem mlkem_all_three_negacyclic256_endR_ranks :
+    let b := Negacyclic.basis ℤ 256
+    Module.finrank ℤ (rr (integerVectors (Fin 4 × Fin 256)) (integerVectors (Fin 4 × Fin 256))
+      (mulStr b ((copies 4 (Fin 256)).comp (Eight.regular b)))) = 4096 ∧
+    Module.finrank ℤ (rr (integerVectors (Fin 6 × Fin 256)) (integerVectors (Fin 6 × Fin 256))
+      (mulStr b ((copies 6 (Fin 256)).comp (Eight.regular b)))) = 9216 ∧
+    Module.finrank ℤ (rr (integerVectors (Fin 8 × Fin 256)) (integerVectors (Fin 8 × Fin 256))
+      (mulStr b ((copies 8 (Fin 256)).comp (Eight.regular b)))) = 16384 :=
+  ⟨(mlkem_negacyclic256_cm_lattice_and_rank 4).2.2,
+   (mlkem_negacyclic256_cm_lattice_and_rank 6).2.2,
+   (mlkem_negacyclic256_cm_lattice_and_rank 8).2.2⟩
 
 end QL.MLKEMn256

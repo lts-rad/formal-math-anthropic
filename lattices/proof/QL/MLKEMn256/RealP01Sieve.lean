@@ -81,7 +81,7 @@ theorem groupQuery_real_series {q : GroupQuery} (h : q.Valid) :
 yielding `FindsGenerators` for `h.toGen.toValid.H = h.toGen.toValid.setup.barHom.range` and the
 exact `Strings.copies_find` copy bound. -/
 theorem frameQuery_centralTower_finds_generators {q : FrameQuery} (h : q.Valid)
-    {start : Preparation (V q.toGen.n)} {δ₀ : ℝ} {a : ℕ}
+    {start : Preparation (F2.V q.toGen.n)} {δ₀ : ℝ} {a : ℕ}
     (hstart : start.Near (regular h.toGen.toValid.code) h.toGen.toValid.H δ₀)
     (once : start.circuit.Applies a 1 1) :
     let ℓ := Adjoint.len q.toGen.μ q.toGen.Rsq

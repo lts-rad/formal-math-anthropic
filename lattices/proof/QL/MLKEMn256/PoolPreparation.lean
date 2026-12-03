@@ -226,4 +226,58 @@ theorem mlkem512_basis_pool_tail_lt :
     exact lt_trans hpow (pow_lt_pow_left₀ he (by norm_num) (by norm_num))
   linarith
 
+/-! ## 4. Multi-Level Batch `PoolPreparation` Copy Bound & Real CM `D = 4096` Basis-Pool Tail -/
+
+/-- Whenever a batch draw `v : Fin N → W` stays within the amortized budget
+`r + N + ∑ t, f2Weight (B.equivFun (v t)) ≤ w * N`, the concrete `basisPoolAdvance` copy count is
+at most `w * N * prevCopies`. -/
+theorem basisPoolAdvance_copies_le {G : Type} [Group G] [Finite G] {μ r N prevCopies w : ℕ}
+    {A A' K : Subgroup G} {φ : V μ → G}
+    (h : IsLayer A A' φ) (hK : A' ≤ K)
+    {W : Submodule (ZMod 2) (V μ)} (B : Module.Basis (Fin r) (ZMod 2) W) (v : Fin N → W)
+    {Y : Fin N → Fin (r + 1) → Type} [∀ t j, Fintype (Y t j)] [∀ t j, DecidableEq (Y t j)]
+    {Δ : ∀ t j, Representation G (Y t j)} {ψ : ∀ t j, Y t j → ℂ}
+    (hpool : ∀ t j, PoolState h K (Δ t j) (basisPoolChars B (v t) j) (ψ t j))
+    (hgood : r + N + ∑ t : Fin N, f2Weight (B.equivFun (v t)) ≤ w * N) :
+    (PoolPreparation.basisPoolAdvance h hK B v prevCopies hpool).copies ≤ w * N * prevCopies := by
+  simp only [PoolPreparation.basisPoolAdvance]
+  exact Nat.mul_le_mul_right prevCopies hgood
+
+/-- **Multi-Level Inductive Copy Bound for Batch-`N` Basis-Pool Towers**:
+If each of `ℓ` levels advances a batch of `N` hiding states with per-output amortized width `w`
+(i.e. `copies (k + 1) ≤ w * copies k` per output), then after `ℓ` levels the total starting copies
+per batch is at most `w ^ ℓ * baseCopies`. -/
+theorem pool_tower_copies_le {ℓ w baseCopies : ℕ} (c : ℕ → ℕ)
+    (h0 : c 0 ≤ baseCopies) (hstep : ∀ k < ℓ, c (k + 1) ≤ w * c k) :
+    c ℓ ≤ w ^ ℓ * baseCopies := by
+  induction ℓ with
+  | zero => simpa using h0
+  | succ k ih =>
+    have hk : c k ≤ w ^ k * baseCopies := ih fun j hj => hstep j (Nat.lt_succ_of_lt hj)
+    calc c (k + 1) ≤ w * c k := hstep k (Nat.lt_succ_self k)
+      _ ≤ w * (w ^ k * baseCopies) := Nat.mul_le_mul_left w hk
+      _ = w ^ (k + 1) * baseCopies := by ring
+
+/-- **Real CM `End_R` (`D = 4096`) Basis-Pool Tail for `ML-KEM-512`**:
+At `r = 4096`, `ε = 1`, `N = 24576`, `w = 2050`, the single-level overflow probability is
+`exp (-2 * 24576 * 1^2 / 4096) = exp (-12) < 1 / 100000`, so across all `ℓ = 14` levels
+(`Rsq = 3329^2, kap = 15`), the union-bound overflow probability is `< 14 / 100000 < 1 / 5000`. -/
+theorem cm_mlkem512_basis_pool_tail_lt :
+    Real.exp (-2 * (24576 : ℝ) * (1 : ℝ) ^ 2 / (4096 : ℝ)) < 1 / 100000 ∧
+    14 * Real.exp (-2 * (24576 : ℝ) * (1 : ℝ) ^ 2 / (4096 : ℝ)) < 1 / 5000 := by
+  have harg : (-2 * (24576 : ℝ) * (1 : ℝ) ^ 2 / (4096 : ℝ)) = -12 := by norm_num
+  have h12 : Real.exp (-12 : ℝ) < 1 / 100000 := by
+    rw [Real.exp_neg, inv_lt_comm₀ (Real.exp_pos 12) (by norm_num)]
+    have he : (2.7 : ℝ) < Real.exp 1 := by
+      have h4 := Real.sum_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 1) 5
+      simp [Finset.sum_range_succ, Nat.factorial] at h4
+      linarith
+    have hpow : (1 / 100000 : ℝ)⁻¹ < (2.7 : ℝ) ^ 12 := by norm_num
+    have hexp12 : (Real.exp 1) ^ 12 = Real.exp 12 := by
+      rw [← Real.exp_nat_mul]; norm_num
+    rw [← hexp12]
+    exact lt_trans hpow (pow_lt_pow_left₀ he (by norm_num) (by norm_num))
+  rw [harg]
+  exact ⟨h12, by linarith⟩
+
 end QL.MLKEMn256
