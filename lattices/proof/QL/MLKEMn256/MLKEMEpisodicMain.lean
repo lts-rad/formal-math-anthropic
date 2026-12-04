@@ -299,7 +299,7 @@ proc mlkemVerifyRow0Proc (d η₁ : ℕ)
 
 /-- Single measurement-separated quantum episode on `4` fresh qubits: applies `H` on wire `0`,
 measures wire `0` into `out[0]`, and frees all `4` qubits. -/
-proc episodicHadamardStep
+@[expose] proc episodicHadamardStep
     (var out : vec 1)
     (wire q : vec 4)
     using Arity.empty.withCoin.qsig :=

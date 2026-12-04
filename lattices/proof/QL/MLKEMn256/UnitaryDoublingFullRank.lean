@@ -203,6 +203,14 @@ def sub80PrepCount (d : ℕ) : ℕ :=
   let w := fullRankDoublingWidth d
   3 * (m + 25) * (w ^ 2)
 
+/-- Sharp full-rank `sub80PrepCount` bounds: `< 2^38` (`d=2`), `< 2^41` (`d=3`), `< 2^44` (`d=4`). -/
+theorem sub80PrepCount_bounds :
+    sub80PrepCount 2 < 2 ^ 38 ∧
+    sub80PrepCount 3 < 2 ^ 41 ∧
+    sub80PrepCount 4 < 2 ^ 44 := by
+  unfold sub80PrepCount fullRankDoublingWidth fullRankDoublingRank
+  refine ⟨by norm_num, by norm_num, by norm_num⟩
+
 /-- Total elementary gate count for the full-rank (`m = d`, `u = 2 * d + 1`) 3-layer BKZ-reduced
 Abelian-HSP + NTT doubling attack on ML-KEM-512 / 768 / 1024. -/
 def sub80TotalGates (d : ℕ) : ℕ :=

@@ -615,7 +615,7 @@ private theorem latExp_of_ge12 {n : ℝ} (hn : (2 ^ 12 : ℝ) ≤ n) :
 
 /-- Hermite-sharpened Reverse Minkowski width `t₀ = √(14.2 * log (2.72 * (n / 38 + 1)))` from
 `HermiteApprox.card_le_choose_38` and shell ratio `r = 26 / 25`. -/
-private noncomputable def tHermite (n : ℕ) : ℝ :=
+public noncomputable def tHermite (n : ℕ) : ℝ :=
   √((142 / 10 : ℝ) * Real.log ((272 / 100 : ℝ) * ((n : ℝ) / 38 + 1)))
 
 private theorem one_le_tHermite (a : ℕ) : (1 : ℝ) ≤ tHermite (2 ^ a) := by
@@ -845,7 +845,7 @@ private theorem rhoSet_div_le_142 {F : Type} [NormedAddCommGroup F] [InnerProduc
   rw [gaussianWeight, gaussianWeight, norm_smul, norm_inv, norm_of_nonneg hl.le]
   congr 1; field_simp
 
-private theorem isT0_hermite {a q : ℕ} (ha : 8 ≤ a) (hq : q ≠ 0) : MLWE.IsT0 a q (tHermite (2 ^ a)) := by
+public theorem isT0_hermite {a q : ℕ} (ha : 8 ≤ a) (hq : q ≠ 0) : MLWE.IsT0 a q (tHermite (2 ^ a)) := by
   have ht_pos : 0 < tHermite (2 ^ a) := lt_of_lt_of_le one_pos (one_le_tHermite a)
   have hnonneg : 0 ≤ (142 / 10 : ℝ) * Real.log ((272 / 100 : ℝ) * (((2 ^ a : ℕ) : ℝ) / 38 + 1)) := by
     have h1 : (1 : ℝ) ≤ (272 / 100 : ℝ) * (((2 ^ a : ℕ) : ℝ) / 38 + 1) := by
@@ -866,7 +866,7 @@ private theorem isT0_hermite {a q : ℕ} (ha : 8 ≤ a) (hq : q ≠ 0) : MLWE.Is
   · rw [← div_div, ← nd_eq']; exact mass (isLat_idealLat 𝔞).isLat_dual rank' semistable'
 
 /-- `(Large modulus)` for `ML-KEM-768` (`r = 3`) with `t₀ = tHermite (2 ^ a)` starting at **`a ≥ 8`** (`n ≥ 256`)! -/
-private theorem largeModulus_hermite_768 {a q : ℕ} (ha : 8 ≤ a) (hq : q.Prime) (h13 : 13 * 2 ^ a ≤ q) :
+public theorem largeModulus_hermite_768 {a q : ℕ} (ha : 8 ≤ a) (hq : q.Prime) (h13 : 13 * 2 ^ a ≤ q) :
     MLWE.LargeModulus (2 ^ a) q 3 3 1 (tHermite (2 ^ a)) := by
   have hq_ge : (13 * (2 : ℝ) ^ a) ≤ (q : ℝ) := by exact_mod_cast h13
   have hind : ∀ a' : ℕ, 8 ≤ a' → (4 : ℝ) * ((434 / 10 : ℝ) + 10 * ((a' - 8 : ℕ) : ℝ)) ^ 6 ≤ (13 * (2 : ℝ) ^ a') ^ 3 := by
@@ -916,7 +916,7 @@ private theorem largeModulus_hermite_768 {a q : ℕ} (ha : 8 ≤ a) (hq : q.Prim
   exact le_of_sq_le_sq hsq (by positivity)
 
 /-- Fixed-secret uniqueness: no other `(s', e')` in `[-B, B]^d × [-B', B']^m` solves `A s' + e' = A s + e (mod q)`. -/
-private def UniqueAt {n q d m : ℕ} [NeZero n] (B B' : ℕ) (A : Matrix (Fin m) (Fin d) (NegacyclicMod n q))
+@[expose] public def UniqueAt {n q d m : ℕ} [NeZero n] (B B' : ℕ) (A : Matrix (Fin m) (Fin d) (NegacyclicMod n q))
     (s : Fin d → Negacyclic ℤ n) (e : Fin m → Negacyclic ℤ n) : Prop :=
   ∀ s' e', MLWE.IsSolution A (MLWE.sample A s e) s' e' →
     KEM.CoefLe B (KEM.rows s') → KEM.CoefLe B' (KEM.rows e') → s' = s ∧ e' = e
@@ -1044,7 +1044,7 @@ private theorem prob_not_uniqueAt_768_fixed {a q : ℕ} [NeZero q] (ha : 8 ≤ a
         pow_le_pow_left₀ (by positivity) hratio 3
     _ ≤ 1 / 2 := by norm_num
 
-private theorem prob_not_uniqueAt_768 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
+public theorem prob_not_uniqueAt_768 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
     {a q : ℕ} [NeZero q] (ha : 8 ≤ a) (h13 : 13 * 2 ^ a ≤ q)
     {A : Ω → Matrix (Fin 3) (Fin 3) (NegacyclicMod (2 ^ a) q)}
     {s : Ω → Fin 3 → Negacyclic ℤ (2 ^ a)} {e : Ω → Fin 3 → Negacyclic ℤ (2 ^ a)}
@@ -1277,7 +1277,7 @@ private theorem count_le_768_256 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [M
 
 /-! ## `ML-KEM-1024` (`rank = 4`, `η₁ = 2`) at Literal NIST `n ≥ 2 ^ 8 = 256` -/
 
-private lemma largeModulus_hermite_1024 {a q : ℕ} (ha : 8 ≤ a) (hq : Nat.Prime q) (h13 : 13 * 2 ^ a ≤ q) :
+public lemma largeModulus_hermite_1024 {a q : ℕ} (ha : 8 ≤ a) (hq : Nat.Prime q) (h13 : 13 * 2 ^ a ≤ q) :
     MLWE.LargeModulus (2 ^ a) q 4 4 1 (tHermite (2 ^ a)) := by
   have hq_ge : (13 : ℝ) * (2 : ℝ) ^ a ≤ (q : ℝ) := by exact_mod_cast h13
   have hind : ∀ a' : ℕ, 8 ≤ a' →
@@ -1434,7 +1434,7 @@ private lemma prob_not_uniqueAt_1024_fixed {a q : ℕ} [NeZero q] (ha : 8 ≤ a)
     _ ≤ ((1 / 2 : ℝ) ^ 4) ^ (2 ^ a) := by gcongr
     _ ≤ (1 / 2 : ℝ) ^ (2 ^ a) := by gcongr; norm_num
 
-private lemma prob_not_uniqueAt_1024 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
+public lemma prob_not_uniqueAt_1024 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
     {a q : ℕ} [NeZero q] (ha : 8 ≤ a) (h13 : 13 * 2 ^ a ≤ q)
     {A : Ω → Matrix (Fin 4) (Fin 4) (NegacyclicMod (2 ^ a) q)}
     {s e : Ω → Fin 4 → Negacyclic ℤ (2 ^ a)}
@@ -1715,16 +1715,16 @@ private lemma count_le_1024_256 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [Me
 /-! ## `ML-KEM-512` (`rank = 2`, `η₁ = 3`) at Literal NIST `n ≥ 2 ^ 8 = 256` via `ℓ₂`-Ball Filtering -/
 
 /-- Squared Euclidean norm of `(s, e)` in coefficient form for `ML-KEM-512` (`d = m = 2`). -/
-private noncomputable def ballSq512 {n : ℕ} [NeZero n] (p : MLWE.Sol n 2 2) : ℤ :=
+@[expose] public noncomputable def ballSq512 {n : ℕ} [NeZero n] (p : MLWE.Sol n 2 2) : ℤ :=
   ∑ i : Fin 2, ∑ j : Fin n, (KEM.rows p.1 i j) ^ 2 +
   ∑ i : Fin 2, ∑ j : Fin n, (KEM.rows p.2 i j) ^ 2
 
 /-- `ℓ₂`-ball + `ℓ_∞` filter for `ML-KEM-512`: `|s_ij|, |e_ij| ≤ 3` and `5 * ‖(s, e)‖² ≤ 9 * (4 * n)`. -/
-private def ballOk512 (n : ℕ) [NeZero n] (p : MLWE.Sol n 2 2) : Prop :=
+@[expose] public def ballOk512 (n : ℕ) [NeZero n] (p : MLWE.Sol n 2 2) : Prop :=
   KEM.CoefLe 3 (KEM.rows p.1) ∧ KEM.CoefLe 3 (KEM.rows p.2) ∧ 5 * ballSq512 p ≤ 9 * (4 * (n : ℤ))
 
 /-- Uniqueness of `(s₀, e₀)` among `ML-KEM-512` solutions passing `ballOk512`. -/
-private def UniqueAtBall512 {n q : ℕ} [NeZero n] (A : Matrix (Fin 2) (Fin 2) (NegacyclicMod n q))
+@[expose] public def UniqueAtBall512 {n q : ℕ} [NeZero n] (A : Matrix (Fin 2) (Fin 2) (NegacyclicMod n q))
     (s₀ e₀ : Fin 2 → Negacyclic ℤ n) : Prop :=
   ∀ s' e', MLWE.IsSolution A (MLWE.sample A s₀ e₀) s' e' → ballOk512 n (s', e') → s' = s₀ ∧ e' = e₀
 
@@ -1748,7 +1748,7 @@ private theorem oracular_keyText512Ball {Q : ℕ} (hQ : 1 ≤ Q) :
   · poly [ballOk512, ballSq512, Poly.rowsOf]
   · poly [Poly.rowsOf]
 
-private lemma largeModulus_hermite_512 {a q : ℕ} (ha : 8 ≤ a) (hq : Nat.Prime q) (h13 : 13 * 2 ^ a ≤ q) :
+public lemma largeModulus_hermite_512 {a q : ℕ} (ha : 8 ≤ a) (hq : Nat.Prime q) (h13 : 13 * 2 ^ a ≤ q) :
     MLWE.LargeModulus (2 ^ a) q 2 2 1 (tHermite (2 ^ a)) := by
   have hq_ge : (13 : ℝ) * (2 : ℝ) ^ a ≤ (q : ℝ) := by exact_mod_cast h13
   have hind : ∀ a' : ℕ, 10 ≤ a' →
@@ -2157,7 +2157,7 @@ private lemma prob_not_uniqueAtBall_512_fixed {a q : ℕ} [NeZero q] (ha : 8 ≤
     _ ≤ ((91 / 100 : ℝ) ^ 2) ^ (2 ^ a) := by gcongr
     _ ≤ (83 / 100 : ℝ) ^ (2 ^ a) := by gcongr; norm_num
 
-private lemma prob_not_uniqueAtBall_512 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
+public lemma prob_not_uniqueAtBall_512 {Ω : Type} [MeasurableSpace Ω] [Finite Ω] [MeasurableSingletonClass Ω] [Nonempty Ω]
     {a q : ℕ} [NeZero q] (ha : 8 ≤ a) (h13 : 13 * 2 ^ a ≤ q)
     {A : Ω → Matrix (Fin 2) (Fin 2) (NegacyclicMod (2 ^ a) q)}
     {s e : Ω → Fin 2 → Negacyclic ℤ (2 ^ a)}
