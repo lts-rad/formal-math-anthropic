@@ -514,6 +514,156 @@ M.code.overhead + (Prog.wt 256 + Prog.wt d) + M.cost p
     + 14 * l.length
 ```
 with **zero kernel traversal of `l` or `q`** and **zero unevaluated `stage2_empty` terms**! -/
+theorem mlkemDirectFullSolverMain_general_runtime_le (d g K R R_gf2 W_gf2 q : ℕ)
+    (hd : 1 ≤ d) (hR_gf2 : 1 ≤ R_gf2) (hW_gf2 : 1 ≤ W_gf2)
+    (stage2 : Stmt Arity.empty.withCoin.qsig
+      [.data (.vec (mlkemPubKeyBitLen d) .one)] [.data (.vec q .one)] [.vec 0 .one])
+    (extract : Stmt Arity.empty.withCoin.qsig
+      [.data (.vec (mlkemFullPubKeyWords d) .one), .data (.vec q .one)]
+      [.data (.vec (R_gf2 * W_gf2) .one),
+       .data (.vec ((d * 256) * (d * 256)) .one),
+       .data (.vec ((d * 256) * (d * 256)) .one),
+       .data (.vec (g * (d * 256)) .one),
+       .data (.vec (d * 256) .one),
+       .data (.vec (K * (d * 256)) .one)] [])
+    (p : Prices (Adjoin Empty) Empty) :
+    let M := mlkemDirectFullSolverMain d g K R R_gf2 W_gf2 q hd hR_gf2 hW_gf2 stage2 extract
+    let M_stub := mlkemDirectFullSolverMain d g K R R_gf2 W_gf2 q hd hR_gf2 hW_gf2 .skip .skip
+    ∃ (E_s2 E_ex : Env) (B_s2 B_ex : Bounds),
+      E_s2.R = [.mem (.lit (mlkemStubBitsBase d))] ∧
+      E_s2.W = [.mem (.lit (mlkemStubMeasBase d))] ∧
+      E_s2.Q = [.mem (.lit 0)] ∧
+      M.code.overhead + (Prog.wt 256 + Prog.wt d) + M.cost p ≤
+        M_stub.code.overhead + (Prog.wt 256 + Prog.wt d) + M_stub.cost p +
+        (stage2.code E_s2).overhead + stage2.cost p E_s2 B_s2 +
+        (extract.code E_ex).overhead + extract.cost p E_ex B_ex := by
+  intro M M_stub
+  have peel : ∀ {R W : Lang.Ctx} {Q : List Lang.Shape} {k : Lang.Kind}
+      {e : Lang.Exp R W k} {s s₀ : Stmt Arity.empty.withCoin.qsig R (k :: W) Q}
+      {E : Env} {B : Bounds} {L : ℕ} {P : Pool} {C : ℕ},
+      (((s.code (e.envW E)).length ≤ (s₀.code (e.envW E)).length + L ∧
+        (s.code (e.envW E)).pool ⊆ (s₀.code (e.envW E)).pool ∪ P) ∧
+        s.cost p (e.envW E) (B.push e.stack) = s₀.cost p (e.envW E) (B.push e.stack) + C) →
+      (((Stmt.letW e s).code E).length ≤ ((Stmt.letW e s₀).code E).length + L ∧
+        ((Stmt.letW e s).code E).pool ⊆ ((Stmt.letW e s₀).code E).pool ∪ P) ∧
+        (Stmt.letW e s).cost p E B = (Stmt.letW e s₀).cost p E B + C := by
+    intro R W Q k e s s₀ E B L P C ⟨h1, h2⟩
+    refine ⟨stmt_letW_replace_le e s s₀ E L P h1, ?_⟩
+    simp only [Stmt.cost]; omega
+  have hcore : ∃ (E_s2 E_ex : Env) (B_s2 B_ex : Bounds),
+      E_s2.R = [.mem (.lit (mlkemStubBitsBase d))] ∧
+      E_s2.W = [.mem (.lit (mlkemStubMeasBase d))] ∧
+      E_s2.Q = [.mem (.lit 0)] ∧
+      (((M.body.code (M.layout.env 0 [.vec 0 .one])).length ≤
+          (M_stub.body.code (M.layout.env 0 [.vec 0 .one])).length +
+            ((stage2.code E_s2).length + (extract.code E_ex).length) ∧
+        (M.body.code (M.layout.env 0 [.vec 0 .one])).pool ⊆
+          (M_stub.body.code (M.layout.env 0 [.vec 0 .one])).pool ∪
+            ((stage2.code E_s2).pool ∪ (extract.code E_ex).pool)) ∧
+       M.body.cost p (M.layout.env 0 [.vec 0 .one]) (M.layout.bounds 0 [.vec 0 .one]) =
+         M_stub.body.cost p (M.layout.env 0 [.vec 0 .one]) (M.layout.bounds 0 [.vec 0 .one]) +
+           (stage2.cost p E_s2 B_s2 + extract.cost p E_ex B_ex)) := by
+    have peelE : ∀ {R W : Lang.Ctx} {Q : List Lang.Shape} {k : Lang.Kind}
+        {e : Lang.Exp R W k} {s s₀ : Stmt Arity.empty.withCoin.qsig R (k :: W) Q}
+        {E : Env} {B : Bounds},
+        (∃ (E_s2 E_ex : Env) (B_s2 B_ex : Bounds),
+          E_s2.R = [.mem (.lit (mlkemStubBitsBase d))] ∧
+          E_s2.W = [.mem (.lit (mlkemStubMeasBase d))] ∧
+          E_s2.Q = [.mem (.lit 0)] ∧
+          (((s.code (e.envW E)).length ≤ (s₀.code (e.envW E)).length +
+              ((stage2.code E_s2).length + (extract.code E_ex).length) ∧
+            (s.code (e.envW E)).pool ⊆ (s₀.code (e.envW E)).pool ∪
+              ((stage2.code E_s2).pool ∪ (extract.code E_ex).pool)) ∧
+           s.cost p (e.envW E) (B.push e.stack) = s₀.cost p (e.envW E) (B.push e.stack) +
+             (stage2.cost p E_s2 B_s2 + extract.cost p E_ex B_ex))) →
+        ∃ (E_s2 E_ex : Env) (B_s2 B_ex : Bounds),
+          E_s2.R = [.mem (.lit (mlkemStubBitsBase d))] ∧
+          E_s2.W = [.mem (.lit (mlkemStubMeasBase d))] ∧
+          E_s2.Q = [.mem (.lit 0)] ∧
+          ((((Stmt.letW e s).code E).length ≤ ((Stmt.letW e s₀).code E).length +
+              ((stage2.code E_s2).length + (extract.code E_ex).length) ∧
+            ((Stmt.letW e s).code E).pool ⊆ ((Stmt.letW e s₀).code E).pool ∪
+              ((stage2.code E_s2).pool ∪ (extract.code E_ex).pool)) ∧
+           (Stmt.letW e s).cost p E B = (Stmt.letW e s₀).cost p E B +
+             (stage2.cost p E_s2 B_s2 + extract.cost p E_ex B_ex)) := by
+      rintro R W Q k e s s₀ E B ⟨E2, E3, B2, B3, hR2, hW2, hQ2, h⟩
+      exact ⟨E2, E3, B2, B3, hR2, hW2, hQ2, peel h⟩
+    have hE0 := env_top_layout_mlkem d g K R R_gf2 W_gf2 q hd hR_gf2 hW_gf2 stage2 extract
+    have hE0_top : (M.layout.env 0 [.vec 0 .one]).top = .lit (mlkemFullPubKeyWords d + mlkemFullSecretWords d) := hE0.1
+    have hE0_Q : (M.layout.env 0 [.vec 0 .one]).Q = [.mem (.lit 0)] := hE0.2
+    have hW_step : ∀ {R W : Lang.Ctx} (E : Env) (n : ℕ) (z : Sz R W (Shape.vec n .one).size),
+        ((Exp.zero (R := R) (W := W) (.vec n .one) z).envW E).W = .mem E.top :: E.W := fun _ _ _ => rfl
+    have htop_step : ∀ {R W : Lang.Ctx} (E : Env) (n t : ℕ) (z : Sz R W (Shape.vec n .one).size),
+        E.top = .lit t → z.e.erase E = .lit n →
+        ((Exp.zero (R := R) (W := W) (.vec n .one) z).envW E).top = .lit (t + n) :=
+      fun E n t z ht hz => (envW_zero_vec E n t ht z hz).2.1
+    have hQ_step : ∀ {R W : Lang.Ctx} (E : Env) (n : ℕ) (z : Sz R W (Shape.vec n .one).size),
+        ((Exp.zero (R := R) (W := W) (.vec n .one) z).envW E).Q = E.Q := fun _ _ _ => rfl
+    change ∃ (E_s2 E_ex : Env) (B_s2 B_ex : Bounds),
+      E_s2.R = [.mem (.lit (mlkemStubBitsBase d))] ∧
+      E_s2.W = [.mem (.lit (mlkemStubMeasBase d))] ∧
+      E_s2.Q = [.mem (.lit 0)] ∧
+      ((((mlkemDirectFullSolverBody d g K R R_gf2 W_gf2 q hd hR_gf2 hW_gf2 stage2 extract).code _).length ≤ _ ∧ _) ∧ _)
+    unfold mlkemDirectFullSolverBody
+    refine peelE <| peelE <| peelE <| peelE <| peelE <| peelE <| peelE <| peelE <| peelE <| peelE ?_
+    refine stmt_seq5_replace2_exists_env _ _ _ _ _ _ _ stage2 extract _ _ p
+      (mlkemStubBitsBase d) (mlkemStubMeasBase d) ?_ ?_ ?_
+    · refine (slots_env_single _ _ _ _ (mlkemStubBitsBase d) (mlkemStubMeasBase d) ?_ ?_ ?_).1
+      · simp only [Src.erase, Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Wires.erase, Path.erase, Var.loc, Env.pointer, hQ_step, hE0_Q]; rfl
+    · refine (slots_env_single _ _ _ _ (mlkemStubBitsBase d) (mlkemStubMeasBase d) ?_ ?_ ?_).2.1
+      · simp only [Src.erase, Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Wires.erase, Path.erase, Var.loc, Env.pointer, hQ_step, hE0_Q]; rfl
+    · refine (slots_env_single _ _ _ _ (mlkemStubBitsBase d) (mlkemStubMeasBase d) ?_ ?_ ?_).2.2
+      · simp only [Src.erase, Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Lang.Place.erase, Path.erase, Var.loc, Env.pointer, hW_step,
+          List.getD_cons_succ, List.getD_cons_zero]
+        rw [htop_step _ _ _ _ (htop_step _ _ _ _ (htop_step _ _ _ _ hE0_top (by simp [Ix.erase])) (by simp [Ix.erase])) (by simp [Ix.erase])]
+        rfl
+      · simp only [Wires.erase, Path.erase, Var.loc, Env.pointer, hQ_step, hE0_Q]; rfl
+  rcases hcore with ⟨E_s2, E_ex, B_s2, B_ex, hR2, hW2, hQ2, hlenpool, hcost⟩
+  have hseq := code_seq_left_replace_le _ _ (M.result.ret (M.layout.env 0 [.vec 0 .one])).code _ _
+    hlenpool.1 hlenpool.2
+  have hwrap := block_andThen_replace_le (M.layout.block 0) _ _ _ _ hseq.1 hseq.2
+  have hov_all := code_overhead_of_len_pool_le _ _ _ _ hwrap.1 hwrap.2
+  have hpool_u := Pool.length_union_le (stage2.code E_s2).pool (extract.code E_ex).pool
+  have hM_ov : M.code.overhead ≤ M_stub.code.overhead + (stage2.code E_s2).overhead + (extract.code E_ex).overhead := by
+    have hm1 : M.code = (M.layout.block 0).andThen
+        ((M.body.code (M.layout.env 0 [.vec 0 .one])).seq
+          (M.result.ret (M.layout.env 0 [.vec 0 .one])).code) := rfl
+    have hm2 : M_stub.code = (M.layout.block 0).andThen
+        ((M_stub.body.code (M.layout.env 0 [.vec 0 .one])).seq
+          (M.result.ret (M.layout.env 0 [.vec 0 .one])).code) := rfl
+    rw [hm1, hm2]
+    simp only [Code.overhead] at hov_all ⊢
+    omega
+  have hM_cost : M.cost p = M_stub.cost p + stage2.cost p E_s2 B_s2 + extract.cost p E_ex B_ex := by
+    simp only [Main.cost]
+    have hwrap_eq : M.layout.wrapCost 0 [.vec 0 .one] M.result =
+        M_stub.layout.wrapCost 0 [.vec 0 .one] M_stub.result := rfl
+    have hbody_eq : M_stub.body.cost p (M.layout.env 0 [.vec 0 .one]) (M.layout.bounds 0 [.vec 0 .one]) =
+        M_stub.body.cost p (M_stub.layout.env 0 [.vec 0 .one]) (M_stub.layout.bounds 0 [.vec 0 .one]) := rfl
+    omega
+  exact ⟨E_s2, E_ex, B_s2, B_ex, hR2, hW2, hQ2, by omega⟩
+
+/-- Closed-form symbolic runtime bound for `mlkemDirectFullSolverMain` on ANY concrete gate list `l`. -/
 theorem mlkemDirectFullSolverMain_placed_runtime_le_closed (d g K R R_gf2 W_gf2 q : ℕ)
     (hd : 1 ≤ d) (hR_gf2 : 1 ≤ R_gf2) (hW_gf2 : 1 ≤ W_gf2)
     (hq : 0 < q) (hm : mlkemPubKeyBitLen d ≤ q)

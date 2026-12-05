@@ -337,7 +337,7 @@ private lemma macSubMod2pKSLP_targets_ge (k : ℕ) (hk : 1 ≤ k) :
         · unfold macWireCarry; dsimp only; omega
     split_ifs <;> (try dsimp only) <;> omega
 
-private lemma negacyclicCoeffSLP_targets_ge (n k : ℕ) (hk : 1 ≤ k) (r : Fin n) :
+theorem negacyclicCoeffSLP_targets_ge (n k : ℕ) (hk : 1 ≤ k) (r : Fin n) :
     ∀ g ∈ negacyclicCoeffSLP n k hk r, 2 * n * k ≤ (boolGateTarget g).val := by
   have hpref : ∀ (t : ℕ) (ht : t ≤ n) (g : BoolGate (negCoeffNumWires n k)),
       g ∈ negacyclicCoeffPrefixSLP n k hk r t ht → 2 * n * k ≤ (boolGateTarget g).val := by

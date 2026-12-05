@@ -271,13 +271,14 @@ A single closed, unconditional `Minimal.QuantumProgram` (`queries := 0`) running
 query ranks `≤ 9 / 9 / 21`, down from `J = 51` / rank `101` / list size `3^50 ≈ 2^79`) solves
 `Minimal.MLKEMLike.keyRecovery p 256 3329` on all but at most `2^(-256/64) = 1/16` of keys
 across all three FIPS 203 parameter sets (`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`). -/
-public theorem mlkem3329_smallJ_end_to_end_with_uses :
-    ∃ (program : Minimal.QuantumProgram) (c : ℕ),
+public theorem mlkem3329_smallJ_exists_data :
+    ∃ᵈ (P : Machine.Source) (c : ℕ),
       ∀ p ∈ Minimal.MLKEMLike.parameterSets,
-        program.Uses (Minimal.MLKEMLike.keyRecovery p 256 3329).ar.withCoin [256, p.rank]
+        P.long.withCoin.Uses (Minimal.MLKEMLike.keyRecovery p 256 3329).ar.withCoin [256, p.rank]
           { time := 2 ^ (c * 8 ^ 2), qubits := 2 ^ (c * 8 ^ 2),
             space := 2 ^ (c * 8 ^ 2), queries := 0 } Option.isSome ∧
-        program.SolvesAllInstancesButFraction (Minimal.MLKEMLike.keyRecovery p 256 3329)
+        Minimal.QuantumProgram.SolvesAllInstancesButFraction P.long.withCoin
+          (Minimal.MLKEMLike.keyRecovery p 256 3329)
           (told := [256, p.rank]) (time := 2 ^ (c * 8 ^ 2))
           (fraction := 2 ^ (-(256 : ℝ) / 2 ^ 6)) := by
   have : NeZero 3329 := ⟨by decide⟩
@@ -332,8 +333,8 @@ public theorem mlkem3329_smallJ_end_to_end_with_uses :
         fun i j => int_abs_lt_two_pow (herr i j) hB fits.lt
       exact hdrop.trans (congrArg Matrix.of (KEM.rows_polys key.s))
     rw [read_eq, hsure l out, Matrix.of_apply]
+  refine ⟨P, c, ?_⟩
   let prog : Minimal.QuantumProgram := P.long.withCoin
-  refine ⟨prog, c, ?_⟩
   suffices hgen : ∀ (a : ℕ) (ha : a = 8),
       ∀ p ∈ Minimal.MLKEMLike.parameterSets,
         prog.Uses (Minimal.MLKEMLike.keyRecovery p (2 ^ a) 3329).ar.withCoin [2 ^ a, p.rank]
@@ -580,5 +581,18 @@ public theorem mlkem3329_smallJ_end_to_end_with_uses :
         isProbabilityMeasure_uniformOn (Set.toFinite _) Set.univ_nonempty
       exact (measureReal_mono hsub).trans (measureReal_union_le _ _)
     linarith [hunion, hdec_prob, huniq_prob, hhalf]
+
+/-- Existential wrapper of `mlkem3329_smallJ_exists_data`. -/
+public theorem mlkem3329_smallJ_end_to_end_with_uses :
+    ∃ (program : Minimal.QuantumProgram) (c : ℕ),
+      ∀ p ∈ Minimal.MLKEMLike.parameterSets,
+        program.Uses (Minimal.MLKEMLike.keyRecovery p 256 3329).ar.withCoin [256, p.rank]
+          { time := 2 ^ (c * 8 ^ 2), qubits := 2 ^ (c * 8 ^ 2),
+            space := 2 ^ (c * 8 ^ 2), queries := 0 } Option.isSome ∧
+        program.SolvesAllInstancesButFraction (Minimal.MLKEMLike.keyRecovery p 256 3329)
+          (told := [256, p.rank]) (time := 2 ^ (c * 8 ^ 2))
+          (fraction := 2 ^ (-(256 : ℝ) / 2 ^ 6)) :=
+  have ⟨P, c, h⟩ := mlkem3329_smallJ_exists_data
+  ⟨P.long.withCoin, c, h⟩
 
 end QL.MLKEMn256
