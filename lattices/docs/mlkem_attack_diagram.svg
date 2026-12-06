@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1620" viewBox="0 0 1120 1620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/>
+    </marker>
+    <filter id="shadow" x="-2%" y="-2%" width="104%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1120" height="1620" fill="#F8FAFC"/>
+
+  <!-- Title Header -->
+  <rect x="32" y="24" width="1056" height="84" rx="12" fill="#0F172A" filter="url(#shadow)"/>
+  <text x="560" y="60" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="700">
+    Offline Unitary Key-Recovery Attack on ML-KEM-512 / 768 / 1024 (n = 256, q = 3329)
+  </text>
+  <text x="560" y="88" text-anchor="middle" fill="#94A3B8" font-size="13.5">
+    Standard unitary {H, T, X, CNOT, CCX} + classical postprocessing  •  0 oracle queries  •  P[recover s] ≥ 2/3 on ≥ 15/16 of keys
+  </text>
+
+  <!-- Legend -->
+  <g transform="translate(32, 122)">
+    <rect x="0" y="0" width="14" height="14" rx="3" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+    <text x="22" y="12" fill="#334155" font-size="12.5" font-weight="600">Classical (Crypto.Lang)</text>
+
+    <rect x="195" y="0" width="14" height="14" rx="3" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.5"/>
+    <text x="217" y="12" fill="#334155" font-size="12.5" font-weight="600">Quantum Episodic</text>
+
+    <rect x="360" y="-2" width="80" height="18" rx="9" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+    <text x="400" y="11" text-anchor="middle" fill="#166534" font-size="11" font-weight="700">PROVED ✓</text>
+
+    <rect x="454" y="-2" width="108" height="18" rx="9" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+    <text x="508" y="11" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
+
+    <rect x="576" y="-2" width="86" height="18" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/>
+    <text x="619" y="11" text-anchor="middle" fill="#991B1B" font-size="11" font-weight="700">NOT DONE ✗</text>
+
+    <text x="1056" y="12" text-anchor="end" fill="#64748B" font-size="12">Lean 4.34.1  •  comparator + nanoda</text>
+  </g>
+
+  <!-- INPUT BOX -->
+  <g transform="translate(140, 154)" filter="url(#shadow)">
+    <rect width="840" height="60" rx="10" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+    <text x="420" y="25" text-anchor="middle" fill="#0F172A" font-size="15" font-weight="700">
+      INPUT: ML-KEM Public Key  pk = (A ∈ R_q^(d×d),  t = A·s + e mod 3329)
+    </text>
+    <text x="420" y="46" text-anchor="middle" fill="#475569" font-size="13">
+      ML-KEM-512 (d=2, η₁=3)   •   ML-KEM-768 (d=3, η₁=2)   •   ML-KEM-1024 (d=4, η₁=2)
+    </text>
+  </g>
+
+  <!-- Arrow Input -> Stage 1 -->
+  <line x1="560" y1="214" x2="560" y2="244" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- STAGE 1 -->
+  <g transform="translate(56, 250)" filter="url(#shadow)">
+    <rect width="1008" height="114" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="20" y="28" fill="#1E3A8A" font-size="15.5" font-weight="700">
+      STAGE 1 — Classical Parsing, Public-Key Packing &amp; Kannan Lattice Setup
+    </text>
+    <rect x="908" y="12" width="82" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+    <text x="949" y="27" text-anchor="middle" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+
+    <text x="20" y="50" fill="#1E40AF" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+      MLKEMDirectLatticeAndPack.lean
+    </text>
+    <text x="20" y="73" fill="#1E293B" font-size="13">
+      • Parse pk into (A_mat, t_vec) mod 3329 and pack 12-bit public-key vector bits = packPubKeyBits64 d A_mat t_vec.
+    </text>
+    <text x="20" y="94" fill="#1E293B" font-size="13">
+      • Kannan lattice L_K of rank r = u·256 (u = 2d+1 ∈ {5, 7, 9} ⇒ r ∈ {1280, 1792, 2304});  det(B_K) = 3329^(d·256) is odd ⇒ invertible mod 2¹⁵.
+    </text>
+  </g>
+
+  <!-- Arrow Stage 1 -> Stage 2 -->
+  <line x1="560" y1="364" x2="560" y2="394" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="572" y="384" fill="#475569" font-size="12" font-style="italic">bits (classical)</text>
+
+  <!-- STAGE 2 (QUANTUM CONTAINER) -->
+  <g transform="translate(56, 400)" filter="url(#shadow)">
+    <rect width="1008" height="384" rx="12" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2.2"/>
+    <text x="20" y="30" fill="#4C1D95" font-size="16" font-weight="700">
+      STAGE 2 — Quantum Episodic Hidden Subgroup Recovery (14 Congruence Layers: mod 2² → mod 2¹⁵)
+    </text>
+    <rect x="876" y="13" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+    <text x="933" y="28" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
+    <text x="20" y="50" fill="#6D28D9" font-size="12.5">
+      0 persistent qubits between episodes • fresh ancillas per round • repeated across layers j = 1, …, 14
+    </text>
+
+    <!-- Sub-box 2a: Split into Proved (left) and Not Done (right) -->
+    <g transform="translate(20, 64)">
+      <rect width="968" height="140" rx="8" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5"/>
+      <text x="16" y="24" fill="#4C1D95" font-size="14.5" font-weight="700">
+        (2a) Unentangled Lattice Gaussian State Preparation  |Φ_{L_K}⟩^⊗ν
+      </text>
+      <rect x="838" y="8" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+      <text x="895" y="23" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
+
+      <!-- Left: Proved -->
+      <rect x="14" y="36" width="464" height="92" rx="6" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+      <text x="24" y="53" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+      <text x="24" y="70" fill="#1E293B" font-size="11.5">• `MLKEMDirectStage2Prep/Hides/Sep`: `loadedPushforwardPlaced` (0 ent.),</text>
+      <text x="24" y="85" fill="#1E293B" font-size="11.5">  j=56 Klein prep (≤ 2⁻³⁶), overlap &amp; Lagrange 1/2-hiding.</text>
+      <text x="24" y="100" fill="#1E293B" font-size="11.5">• `MLKEMDirectTensor{Episode,Op,Recovery}`: ν=8 tensor episode</text>
+      <text x="24" y="115" fill="#1E293B" font-size="11.5">  `val_tensor8HSPEpisode_full_span_ge` (&lt; 2²⁴/2²⁵/2²⁶ q, &lt; 2⁸⁷/2⁸⁹/2⁹⁰ g).</text>
+
+      <!-- Right: Not Done -->
+      <rect x="490" y="36" width="464" height="92" rx="6" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1"/>
+      <text x="500" y="53" fill="#991B1B" font-size="11.5" font-weight="700">NOT DONE ✗</text>
+      <text x="500" y="70" fill="#1E293B" font-size="11.5">• Note: single Kannan L_K (J=1) only has scalar R-automorphisms {±X^a·I};</text>
+      <text x="500" y="85" fill="#1E293B" font-size="11.5">  non-scalar secret separation requires P01's J-copy / filtration lattice.</text>
+      <text x="500" y="100" fill="#1E293B" font-size="11.5">• Prove single-copy ≤ 1/2 overlap on secret-separating lattice state</text>
+      <text x="500" y="115" fill="#1E293B" font-size="11.5">  (or bound `smallJKeyFinderExponent` in P01's J=5/5/11 program).</text>
+    </g>
+
+    <!-- Arrow 2a -> 2b -->
+    <line x1="504" y1="204" x2="504" y2="226" stroke="#7C3AED" stroke-width="2" marker-end="url(#arrow-purple)"/>
+    <text x="516" y="219" fill="#6D28D9" font-size="12" font-style="italic">|Φ⟩^⊗8 (ν = 8)</text>
+
+    <!-- Sub-box 2b: Split into Proved (left) and Not Done (right) -->
+    <g transform="translate(20, 230)">
+      <rect width="968" height="140" rx="8" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5"/>
+      <text x="16" y="24" fill="#4C1D95" font-size="14.5" font-weight="700">
+        (2b) Abelian HSP Fourier Episode, ν = 8 Recovery &amp; 14-Layer Union Bound
+      </text>
+      <rect x="838" y="8" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+      <text x="895" y="23" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
+
+      <!-- Left: Proved -->
+      <rect x="14" y="36" width="464" height="92" rx="6" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+      <text x="24" y="53" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+      <text x="24" y="70" fill="#1E293B" font-size="11.5">• `MLKEM512LayerRecovery` + `MLKEM768And1024LayerRecovery`:</text>
+      <text x="24" y="85" fill="#1E293B" font-size="11.5">  P[full span] ≥ 1 − 1/1024 per layer for all 3 sets (ε_orth ≤ 1/256).</text>
+      <text x="24" y="100" fill="#1E293B" font-size="11.5">• `MLKEMDirectTower14Stage2.lean`: `val_multiLayerRange_all_ge`</text>
+      <text x="24" y="115" fill="#1E293B" font-size="11.5">  proves 14-layer joint union bound ≥ 1 − 14/1024.</text>
+
+      <!-- Right: Not Done -->
+      <rect x="490" y="36" width="464" height="92" rx="6" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1"/>
+      <text x="500" y="53" fill="#991B1B" font-size="11.5" font-weight="700">NOT DONE ✗</text>
+      <text x="500" y="70" fill="#1E293B" font-size="11.5">• Instantiate concrete 14-layer `stage2` Stmt with Stage 2a state prep</text>
+      <text x="500" y="85" fill="#1E293B" font-size="11.5">  for the secret-separating lattice and wire end-to-end `Uses` costs.</text>
+      <text x="500" y="100" fill="#1E293B" font-size="11.5">• Bridge full-span 14-layer measurement banks (`xorSpan = xorOrth H_j`)</text>
+      <text x="500" y="115" fill="#1E293B" font-size="11.5">  through `mlkemFullExtractGens` to rank-1 secret projector `hproj`.</text>
+    </g>
+  </g>
+
+  <!-- Arrow Stage 2 -> Stage 2->3 -->
+  <line x1="560" y1="784" x2="560" y2="814" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="572" y="804" fill="#475569" font-size="12" font-style="italic">meas = 14 classical HSP sample banks</text>
+
+  <!-- STAGE 2->3: CLASSICAL LINEAR ALGEBRA & LIFT -->
+  <g transform="translate(56, 820)" filter="url(#shadow)">
+    <rect width="1008" height="192" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="20" y="28" fill="#1E3A8A" font-size="15.5" font-weight="700">
+      STAGE 2→3 — Classical 𝔽₂ Linear Algebra &amp; 14-Layer Congruence Tower Lift
+    </text>
+    <rect x="908" y="12" width="82" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+    <text x="949" y="27" text-anchor="middle" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+
+    <!-- Card 3a -->
+    <g transform="translate(20, 44)">
+      <rect width="308" height="130" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"/>
+      <text x="12" y="24" fill="#1E3A8A" font-size="13.5" font-weight="700">(3a) 𝔽₂ Gauss-Jordan RREF</text>
+      <rect x="220" y="9" width="76" height="20" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+      <text x="258" y="23" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="700">PROVED ✓</text>
+      <text x="12" y="44" fill="#1E40AF" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">MLKEMDirectRREFProc.lean</text>
+      <text x="12" y="66" fill="#1E293B" font-size="12">• `rrefProc` reduces bank M in-place</text>
+      <text x="12" y="84" fill="#1E293B" font-size="12">• `den_rrefProc` + `xorSpan_rrefSpec`</text>
+      <text x="12" y="102" fill="#1E293B" font-size="12">• `rrefInv_rrefSpec` (partial RREF,</text>
+      <text x="12" y="118" fill="#1E293B" font-size="12">  zero rows marked pivCol = C)</text>
+    </g>
+
+    <line x1="328" y1="109" x2="350" y2="109" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Card 3b -->
+    <g transform="translate(350, 44)">
+      <rect width="308" height="130" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"/>
+      <text x="12" y="24" fill="#1E3A8A" font-size="13.5" font-weight="700">(3b) Nullspace Basis</text>
+      <rect x="220" y="9" width="76" height="20" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+      <text x="258" y="23" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="700">PROVED ✓</text>
+      <text x="12" y="44" fill="#1E40AF" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">MLKEMDirectRREFNullspaceBridge</text>
+      <text x="12" y="66" fill="#1E293B" font-size="12">• `den_rrefNullVecProc_partial`</text>
+      <text x="12" y="84" fill="#1E293B" font-size="12">• Skips unpivoted zero rows</text>
+      <text x="12" y="102" fill="#1E293B" font-size="12">• `xorSpan_rref_nullspace_eq_hidden`</text>
+      <text x="12" y="118" fill="#1E293B" font-size="12">  recovers exact basis of H_j</text>
+    </g>
+
+    <line x1="658" y1="109" x2="680" y2="109" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Card 3c -->
+    <g transform="translate(680, 44)">
+      <rect width="308" height="130" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5"/>
+      <text x="12" y="24" fill="#1E3A8A" font-size="13.5" font-weight="700">(3c) 14-Layer Tower Lift</text>
+      <rect x="220" y="9" width="76" height="20" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+      <text x="258" y="23" text-anchor="middle" fill="#166534" font-size="10.5" font-weight="700">PROVED ✓</text>
+      <text x="12" y="44" fill="#1E40AF" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">MLKEMDirectTowerLiftProc.lean</text>
+      <text x="12" y="66" fill="#1E293B" font-size="12">• `doublingTowerLift14Proc`</text>
+      <text x="12" y="84" fill="#1E293B" font-size="12">• Lifts generators mod 2² → 2¹⁵</text>
+      <text x="12" y="102" fill="#1E293B" font-size="12">• Outputs g₁, …, g_k ∈ O(L_K, 1; 2R)</text>
+      <text x="12" y="118" fill="#1E293B" font-size="12">  with g_i ≡ I (mod 2)</text>
+    </g>
+  </g>
+
+  <!-- Arrow Stage 2->3 -> Stage 3 -->
+  <line x1="560" y1="1012" x2="560" y2="1042" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="572" y="1032" fill="#475569" font-size="12" font-style="italic">g₁, …, g_k ∈ O(L_K, 1; 2R)</text>
+
+  <!-- STAGE 3: Split into Proved (left) and Not Done (right) -->
+  <g transform="translate(56, 1048)" filter="url(#shadow)">
+    <rect width="1008" height="162" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="20" y="28" fill="#1E3A8A" font-size="15.5" font-weight="700">
+      STAGE 3 — Orthogonal Lattice Splitting (`Pair.splitProj` Loop)
+    </text>
+    <rect x="876" y="12" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+    <text x="933" y="27" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
+
+    <!-- Left: Proved -->
+    <rect x="20" y="42" width="474" height="106" rx="6" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/>
+    <text x="30" y="59" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+    <text x="30" y="76" fill="#1E293B" font-size="11.5">• `MLKEMDirectSplitProj{Den,Bridge}`: `den_splitByStepProc`,</text>
+    <text x="30" y="91" fill="#1E293B" font-size="11.5">  `den_splitProjLoopProc`, multi-step `QL.Pair.splitProj` bridge.</text>
+    <text x="30" y="106" fill="#1E293B" font-size="11.5">• `MLKEMDirectExtract{Full,Den}` + `MLKEMDirectStage3Correct`:</text>
+    <text x="30" y="121" fill="#1E293B" font-size="11.5">  `mlkemFullExtractStmt`, `den_mlkemFullExtractStmt`,</text>
+    <text x="30" y="136" fill="#1E293B" font-size="11.5">  `stage34DecodableTuple_of_mlkemFullExtractFn` + `MLKEMDirectUniqueCheck`.</text>
+
+    <!-- Right: Not Done -->
+    <rect x="514" y="42" width="474" height="106" rx="6" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1"/>
+    <text x="524" y="59" fill="#991B1B" font-size="11.5" font-weight="700">NOT DONE ✗</text>
+    <text x="524" y="77" fill="#1E293B" font-size="11.5">• Add `|s'| ≤ η₁ ∧ |e'| ≤ η₁` box check to candidate selection</text>
+    <text x="524" y="93" fill="#1E293B" font-size="11.5">  to discharge `hunique` directly from `MLKEMDirectGoodKeys`</text>
+    <text x="524" y="109" fill="#1E293B" font-size="11.5">  (`UniqueAtBall512` / `UniqueAt 2 2`) via `MLKEMDirectUniqueCheck`.</text>
+    <text x="524" y="125" fill="#1E293B" font-size="11.5">• Discharge `hproj` (rank-1 secret projector) from Stage 2 banks.</text>
+  </g>
+
+  <!-- Arrow Stage 3 -> Stage 4 -->
+  <line x1="560" y1="1210" x2="560" y2="1240" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="572" y="1230" fill="#475569" font-size="12" font-style="italic">(Q, P, B0, target, vecs) / split filtration</text>
+
+  <!-- STAGE 4 -->
+  <g transform="translate(56, 1246)" filter="url(#shadow)">
+    <rect width="1008" height="122" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="20" y="28" fill="#1E3A8A" font-size="15.5" font-weight="700">
+      STAGE 4 — Classical Small-J Filtration Decode, Gram-Schmidt, Babai &amp; Secret Verification
+    </text>
+    <rect x="908" y="12" width="82" height="22" rx="11" fill="#DCFCE7" stroke="#16A34A" stroke-width="1"/>
+    <text x="949" y="27" text-anchor="middle" fill="#166534" font-size="11.5" font-weight="700">PROVED ✓</text>
+
+    <text x="20" y="50" fill="#1E40AF" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+      MLKEMDirectFiltration • MLKEMDirectStage34Bridge • MLKEMDirectFullSolverMain • MLKEMDirectGoodKeys • MLKEMDirectUniqueCheck
+    </text>
+    <text x="20" y="73" fill="#1E293B" font-size="13">
+      • Sharp small-J decoder:  J = 5 (ML-KEM-512 / 768, list ≤ 81)  and  J = 11 (ML-KEM-1024, list ≤ 59,049); joint Decodable ∧ Unique on ≥ 15/16 of keys.
+    </text>
+    <text x="20" y="93" fill="#1E293B" font-size="13">
+      • Gram-Schmidt + Babai rounding + 3^K ternary enumeration + `checkNorm3329Nat ≤ R` + secret word encoding.
+    </text>
+    <text x="20" y="112" fill="#1E293B" font-size="13">
+      • `mlkem{512,768,1024}_directFullSolver_concrete`: plugs directly into `Solution/MLKEMConcrete.lean` (`ResourceBoundedMLKEMKeyRecovery`).
+    </text>
+  </g>
+
+  <!-- Arrow Stage 4 -> Final Assembly / Output -->
+  <line x1="560" y1="1368" x2="560" y2="1398" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- FINAL ASSEMBLY / OUTPUT BOX -->
+  <g transform="translate(56, 1404)" filter="url(#shadow)">
+    <rect width="1008" height="148" rx="10" fill="#0F172A"/>
+    <text x="24" y="30" fill="#FFFFFF" font-size="15.5" font-weight="700">
+      FINAL ASSEMBLY &amp; OUTPUT:  ML-KEM Secret Key s ∈ R_q^d  (P[out = key.s] ≥ 2/3 on ≥ 15/16 of keys)
+    </text>
+    <rect x="888" y="13" width="100" height="22" rx="11" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/>
+    <text x="938" y="28" text-anchor="middle" fill="#991B1B" font-size="11" font-weight="700">NOT DONE ✗</text>
+
+    <!-- Left: Currently Verified -->
+    <rect x="20" y="46" width="474" height="86" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <text x="32" y="65" fill="#86EFAC" font-size="11.5" font-weight="700">PROVED ✓ — CLOSED J=5/5/11 PROGRAM &amp; LINEAR REDUCTION</text>
+    <text x="32" y="84" fill="#E2E8F0" font-size="12">• `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda`</text>
+    <text x="32" y="100" fill="#E2E8F0" font-size="12">  with closed `smallJKeyFinder` (symbolic `smallJKeyFinderExponent`).</text>
+    <text x="32" y="116" fill="#E2E8F0" font-size="12">• `MLKEMTextSizeBound` + `MLKEMSmallJBound`: reduced to `(D, A₁, A₂)`.</text>
+
+    <!-- Right: Remaining Final Goal -->
+    <rect x="514" y="46" width="474" height="86" rx="6" fill="#2A1215" stroke="#991B1B" stroke-width="1"/>
+    <text x="526" y="65" fill="#FCA5A5" font-size="11.5" font-weight="700">NOT DONE ✗ — CONCRETE DECIMAL `Uses` LITERALS</text>
+    <text x="526" y="84" fill="#FEE2E2" font-size="12">• Discharge `treeDepth ≤ D`, `a.1 ≤ A₁`, `a.2 ≤ A₂` across the `.xdata`</text>
+    <text x="526" y="100" fill="#FEE2E2" font-size="12">  DAG via memoized kernel proof → `smallJKeyFinderExponent ≤ C`.</text>
+    <text x="526" y="116" fill="#FEE2E2" font-size="12">• Wire decimal `Uses` literals into `Solution/MLKEMConcrete.lean` &amp; verify.</text>
+  </g>
+
+  <!-- Footer Parameter Table -->
+  <g transform="translate(56, 1568)">
+    <rect width="1008" height="36" rx="8" fill="#E2E8F0"/>
+    <text x="504" y="23" text-anchor="middle" fill="#1E293B" font-size="11.5" font-weight="600">
+      ν = 8 Tensor Episode Bounds (not yet end-to-end):  512: &lt; 2²⁴ q / &lt; 2⁸⁷ g  |  768: &lt; 2²⁵ q / &lt; 2⁸⁹ g  |  1024: &lt; 2²⁶ q / &lt; 2⁹⁰ g
+    </text>
+  </g>
+</svg>
