@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1600" viewBox="0 0 1240 1600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker><marker id="arb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4338CA"/></marker></defs>
+<rect width="1240" height="1600" fill="#F8FAFC"/>
+<rect x="32" y="24" width="1176" height="56" rx="12" fill="#0F172A"/>
+<text x="620" y="50" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="700">Concretization data flow: from the verified symbolic certificate to decimal Uses literals</text>
+<text x="620" y="70" text-anchor="middle" fill="#94A3B8" font-size="12.5">branch mathology • HEAD 4be0ad1 (9f565ac, d0ed4e8, 4be0ad1 unpushed) • every box below is 0 sorry unless noted</text>
+<rect x="40" y="1548" width="16" height="16" rx="4" fill="#DCFCE7" stroke="#16A34A"/>
+<text x="62" y="1561" font-size="12.5" fill="#334155">DONE  (kernel-verified, committed)</text>
+<rect x="294.4" y="1548" width="16" height="16" rx="4" fill="#FEF3C7" stroke="#D97706"/>
+<text x="316.4" y="1561" font-size="12.5" fill="#334155">IN PROGRESS  (partial %)</text>
+<rect x="482.79999999999995" y="1548" width="16" height="16" rx="4" fill="#FFFFFF" stroke="#94A3B8"/>
+<text x="504.79999999999995" y="1561" font-size="12.5" fill="#334155">NOT STARTED  (white, dashed)</text>
+<rect x="697.5999999999999" y="1548" width="16" height="16" rx="4" fill="#DBEAFE" stroke="#1D4ED8"/>
+<text x="719.5999999999999" y="1561" font-size="12.5" fill="#334155">PROVED / INPUTS OPEN  (blue)</text>
+<rect x="912.3999999999999" y="1548" width="16" height="16" rx="4" fill="#FEE2E2" stroke="#DC2626"/>
+<text x="934.3999999999999" y="1561" font-size="12.5" fill="#334155">RISK / MEASURED BLOCKER</text>
+<path d="M 920 314 C 920 251 620 251 620 188" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<text x="776" y="248" font-size="11" fill="#475569">exponent ≤ E  ⇒  decimal literals</text>
+<path d="M 320 214 C 320 201 620 201 620 188" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 920 288 C 920 251 320 251 320 214" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 920 288 C 920 301 920 301 920 314" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<text x="926" y="298" font-size="11" fill="#475569">data.2</text>
+<path d="M 320 410 C 320 362 920 362 920 314" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<text x="626" y="359" font-size="11" fill="#475569">D</text>
+<path d="M 920 746 C 920 578 320 578 320 410" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="626" y="575" font-size="11" fill="#475569">encoder widths / opaque subtrees ⇒ hypotheses from A₁, A₂</text>
+<path d="M 620 514 C 620 462 920 462 920 410" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<text x="776" y="459" font-size="11" fill="#475569">A₁, A₂</text>
+<path d="M 320 414 C 320 412 320 412 320 410" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 320 414 C 320 412 920 412 920 410" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<path d="M 320 730 C 320 676 920 676 920 622" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 920 730 C 920 738 920 738 920 746" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="926" y="735" font-size="11" fill="#475569">squared summaries</text>
+<path d="M 920 858 C 920 850 920 850 920 842" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="926" y="847" font-size="11" fill="#475569">of_power&#x27; / of_lg&#x27; / of_subst&#x27;</text>
+<path d="M 920 842 C 920 906 920 906 920 970" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="926" y="903" font-size="11" fill="#475569">the only API the fold calls</text>
+<path d="M 320 864 C 320 917 920 917 920 970" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 920 970 C 920 783 620 783 620 596" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="776" y="780" font-size="11" fill="#475569">prove a.1 ≤ A₁, a.2 ≤ A₂</text>
+<path d="M 920 842 C 920 968 920 968 920 1094" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="926" y="965" font-size="11" fill="#475569">verified on a real Pol</text>
+<path d="M 920 622 C 920 609 620 609 620 596" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="776" y="606" font-size="11" fill="#475569">PolLe bounds</text>
+<path d="M 320 980 C 320 993 320 993 320 1006" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<path d="M 920 1160 C 920 1173 620 1173 620 1186" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<text x="776" y="1170" font-size="11" fill="#475569">decimal caps verified</text>
+<path d="M 620 1186 C 620 798 920 798 920 410" fill="none" stroke="#1D4ED8" stroke-width="1.7" marker-end="url(#arb)" opacity="0.85"/>
+<path d="M 620 1308 C 620 1295 620 1295 620 1282" fill="none" stroke="#475569" stroke-width="1.7" marker-end="url(#ar)" opacity="0.85"/>
+<rect x="40" y="96" width="1160" height="92" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2"/>
+<text x="54" y="117" font-size="13" font-weight="700" fill="#0F172A">GOAL — Solution/MLKEMConcrete.lean : ConcreteMLKEM512 / 768 / 1024</text>
+<text x="54" y="135" font-size="11.6" fill="#1E293B">PaperDefs/P01/MLKEMConcrete.lean:  ∃ program (T Q S : ℕ),</text>
+<text x="54" y="151.5" font-size="11.6" fill="#1E293B">   Uses (ar.withCoin [256, p.rank]) {time := T, qubits := Q, space := S, queries := 0}</text>
+<text x="54" y="168.0" font-size="11.6" fill="#1E293B">   ∧ SolvesAllInstancesButFraction (fraction := 2 ^ (-(256 : ℝ) / 2 ^ 6))</text>
+<text x="1186" y="178" text-anchor="end" font-size="11.5" font-weight="700" fill="#1D4ED8">proved with SYMBOLIC literals; decimal literals OPEN</text>
+<rect x="40" y="214" width="560" height="74" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="54" y="235" font-size="13" font-weight="700" fill="#0F172A">Solution/MLKEMConcrete.lean  (+ Challenge, comparator-mlkem-concrete.json, nanoda)</text>
+<text x="54" y="253" font-size="11.6" fill="#1E293B">smallJKeyFinder_uses_and_solves  →  3 parameter sets,</text>
+<text x="54" y="269.5" font-size="11.6" fill="#1E293B">T = Q = S = 2 ^ (smallJKeyFinderExponent * 8 ^ 2), queries := 0</text>
+<text x="54" y="286.0" font-size="11.6" fill="#1E293B">(blue: kernel-proved, but the certificate literals are still symbolic)</text>
+<rect x="640" y="214" width="560" height="74" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="654" y="235" font-size="13" font-weight="700" fill="#0F172A">proof/QL/Named/MLKEMSmallJ.lean  (#named / QL.Extract verified)</text>
+<text x="654" y="253" font-size="11.6" fill="#1E293B">smallJKeyFinder : Minimal.QuantumProgram   (closed, unitary, no oracle)</text>
+<text x="654" y="269.5" font-size="11.6" fill="#1E293B">smallJKeyFinderExponent := Named.after smallJKeyFinderData = data.2</text>
+<rect x="640" y="314" width="560" height="96" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2"/>
+<text x="654" y="335" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJBound :: smallJKeyFinderExponent_le_of_bounds</text>
+<text x="654" y="353" font-size="11.6" fill="#1E293B">needs (hD : treeDepth (hosted data.1.code) ≤ D),</text>
+<text x="654" y="369.5" font-size="11.6" fill="#1E293B">  (hA1 : data.1.a.1 ≤ A₁), (hA2 : data.1.a.2 ≤ A₂)</text>
+<text x="654" y="386.0" font-size="11.6" fill="#1E293B">⇒ exp ≤ 25*(D + …) + … + 4*(24*A₁ + 3537*(48*A₂+48))</text>
+<text x="1186" y="400" text-anchor="end" font-size="11.5" font-weight="700" fill="#1D4ED8">proved; inputs D, A₁, A₂ still open</text>
+<rect x="40" y="314" width="560" height="96" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="54" y="335" font-size="13" font-weight="700" fill="#0F172A">D = treeDepth (hosted smallJKeyFinderData.1.code)   — MLKEMSmallJDepthBound.lean</text>
+<text x="54" y="353" font-size="11.6" fill="#1E293B">MODULE NOW BUILDS (was: did not build): measure, bridge lemmas, prove_tree_depth / _at W.</text>
+<text x="54" y="369.5" font-size="11.6" fill="#1E293B">The `List.brecOn.go` node was NOT a walker gap — it is the Nat encoder boundary</text>
+<text x="54" y="386.0" font-size="11.6" fill="#1E293B">(instEncNat = enc n.bits, instEncList = BinaryTree.list (List.map enc l)).</text>
+<text x="54" y="402.5" font-size="11.6" fill="#1E293B">Bridge: treeDepth t &lt; t.size, leafCount a = (enc a).size, leafCount_le_of_le ⇒ depth ≤ 2W+1.</text>
+<text x="54" y="419.0" font-size="11.6" fill="#1E293B">Unresolved `ite` guards bounded branch-wise; opaque subtrees become HYPOTHESES, not admits.</text>
+<text x="54" y="435.5" font-size="11.6" fill="#1E293B">OPEN: encoder widths are Pol-derived ⇒ D is conditional on A₁, A₂; whnf budget to size up.</text>
+<text x="588" y="335" text-anchor="end" font-size="12" font-weight="700" fill="#D97706">78%</text>
+<rect x="40" y="414" width="560" height="74" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="54" y="435" font-size="13" font-weight="700" fill="#0F172A">MLKEMTextSizeBound.lean  (feeds D → exponent)</text>
+<text x="54" y="453" font-size="11.6" fill="#1E293B">textSize_le_of_depth_le, textSize_size_le_of_depth, timeCoef_250_1_size_le</text>
+<rect x="40" y="514" width="1160" height="82" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="54" y="535" font-size="13" font-weight="700" fill="#0F172A">A₁ = data.1.a.1 = Tier.bits (Pol.flat polE)      A₂ = data.1.a.2</text>
+<text x="54" y="553" font-size="11.6" fill="#1E293B">polE is a DAG-built Pol over PBd.const / add / mul / max / Timed.le / Feas.* / oracular_either,</text>
+<text x="54" y="569.5" font-size="11.6" fill="#1E293B">i.e. exactly the L1–L4 layers that the whnf evaluator reaches; unresolved `Pol.isOne` conditions</text>
+<text x="54" y="586.0" font-size="11.6" fill="#1E293B">are harmless for BOUNDS (they become PolLe.mono_max_* joins)</text>
+<text x="1188" y="535" text-anchor="end" font-size="12" font-weight="700" fill="#D97706">15%</text>
+<rect x="40" y="622" width="560" height="108" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="54" y="643" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJPolBound.lean  (scalar PolSummary API, committed)</text>
+<text x="54" y="661" font-size="11.6" fill="#1E293B">factor_bits_above/max/add/mul/pow_le, MonoLe, mono_put/closest/absorb/sorted/prune/union_le</text>
+<text x="54" y="677.5" font-size="11.6" fill="#1E293B">TierLe, PolLe, tier_add_le, PolLe.flat_bits_le, PolLe.flat_deg_le, PolLe.mono_max_left/right</text>
+<rect x="640" y="622" width="560" height="108" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="654" y="643" font-size="13" font-weight="700" fill="#0F172A">SmallJ/Caps.lean  →  SmallJ/Tier.lean  →  SmallJ/Pol.lean   (refactor of MLKEMSmallJPolOps)</text>
+<text x="654" y="661" font-size="11.6" fill="#1E293B">Caps   : putStep M = 3M+3, putIter, passCap, joinCap(0..6), mulCap  (pure ℕ)</text>
+<text x="654" y="677.5" font-size="11.6" fill="#1E293B">Tier   : MTierLe + cede/add/max/mul/pow/shift, mono_products, length_flatMap</text>
+<text x="654" y="694.0" font-size="11.6" fill="#1E293B">Pol    : mpol_put/pass/join/sum/pair, PolLe.of_add/of_max/of_mul/of_pow/of_min/of_one/map/ite</text>
+<text x="654" y="710.5" font-size="11.6" fill="#1E293B">MLKEMSmallJPolOps.lean is now a 20-line re-export façade (lake build green, 0 sorry)</text>
+<rect x="640" y="746" width="560" height="96" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="654" y="767" font-size="13" font-weight="700" fill="#0F172A">SmallJ/Summary.lean  —  side-condition-free PolSummary API   (NEW)</text>
+<text x="654" y="785" font-size="11.6" fill="#1E293B">safe / join / SummaryLE / PolLe.mono_le  (weakening is first-class, decided by 5 Nat.le)</text>
+<text x="654" y="801.5" font-size="11.6" fill="#1E293B">addCap maxCap mulCapS powCap oneCap iteCap minCap shiftCap : PolSummary → … → PolSummary</text>
+<text x="654" y="818.0" font-size="11.6" fill="#1E293B">PolLe.of_add&#x27; … of_min&#x27; : PolLe P s → PolLe Q t → PolLe (P ⊕ Q) (opCap s t)  — NO hypotheses</text>
+<text x="654" y="834.5" font-size="11.6" fill="#1E293B">the invariant (bits = count ≥ 4, tiers ≥ 1) is carried by the cap functions, not the caller</text>
+<rect x="640" y="858" width="560" height="96" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="654" y="879" font-size="13" font-weight="700" fill="#0F172A">Remaining Summary ops: Pol.power, Pol.lg, Pol.subst  (current critical-path gap)</text>
+<text x="654" y="897" font-size="11.6" fill="#1E293B">needed because the witness Pol is built by PBd.lg / PBd.of_bounds (d.subst σ) / PBd.succ_pow,</text>
+<text x="654" y="913.5" font-size="11.6" fill="#1E293B">and Tier.power needs Tier.parts (length ≤ |a| ✓, members ⊆ a ∪ {digits, 0} ✓)</text>
+<text x="654" y="930.0" font-size="11.6" fill="#1E293B">+ Monomial.maximal (= foldr put, length-preserving ✓) + substMon/largest/table/recall</text>
+<text x="654" y="946.5" font-size="11.6" fill="#1E293B">5611-constant reachability probe of smallJKeyFinderData: QL.Pol.{subst,substMon,recall,power,lg,pow}</text>
+<text x="1188" y="879" text-anchor="end" font-size="12" font-weight="700" fill="#D97706">20%</text>
+<rect x="640" y="1094" width="560" height="66" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="654" y="1115" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJPolChainTest.lean  (end-to-end chain check)</text>
+<text x="654" y="1133" font-size="11.6" fill="#1E293B">Two routes verified: squared-summary lemmas, and 3 façade calls with no side conditions;</text>
+<text x="654" y="1149.5" font-size="11.6" fill="#1E293B">⇒ 104-digit decimal bound on Tier.bits (Pol.flat ·), `decide`-checked, standard axioms</text>
+<rect x="40" y="756" width="560" height="108" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="54" y="777" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJPolFuel.lean + MLKEMSmallJPolLemmas.lean + MLKEMSmallJDAGEval.lean</text>
+<text x="54" y="795" font-size="11.6" fill="#1E293B">Fuel mirror of every Pol op; pol_*_eq transport lemmas</text>
+<text x="54" y="811.5" font-size="11.6" fill="#1E293B">prove_nat_eq kernel-proof tactic (fixed: wrapDefBindings, whnfDefeq literal loop, recall check)</text>
+<text x="54" y="828.0" font-size="11.6" fill="#1E293B">exact 512 p_time benchmark: bits = 627, deg = 36  (512-node subset)</text>
+<rect x="640" y="970" width="560" height="108" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="654" y="991" font-size="13" font-weight="700" fill="#0F172A">prove_pol_le — bound-emitting DAG evaluator</text>
+<text x="654" y="1009" font-size="11.6" fill="#1E293B">NEXT MAJOR BUILD. Walks the a.1 / a.2 spine, threading ONE PolSummary</text>
+<text x="654" y="1025.5" font-size="11.6" fill="#1E293B">and calling only the SmallJ/Summary ops (of_add&#x27; … of_subst&#x27;), then</text>
+<text x="654" y="1042.0" font-size="11.6" fill="#1E293B">PolLe.flat_bits_le / flat_deg_le give A₁, A₂.  0 oracle decisions, no sorry.</text>
+<rect x="40" y="890" width="560" height="90" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+<text x="54" y="911" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJMono.lean + MLKEMSmallJMSum.lean  (committed d0ed4e8, 0 sorry)</text>
+<text x="54" y="929" font-size="11.6" fill="#1E293B">PowerLe = ⟨lin ≤, deg ≤⟩, monoAt, MonoVecLe, MSummary, MTierLe, MPolLe,</text>
+<text x="54" y="945.5" font-size="11.6" fill="#1E293B">length_put/absorb/sorted/prune/union/products_le</text>
+<rect x="40" y="1006" width="560" height="90" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+<text x="54" y="1027" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJJoin.lean  — per-coordinate tightening (PARKED, optional)</text>
+<text x="54" y="1045" font-size="11.6" fill="#1E293B">tier add/max/cede/mul facts ✓; put/join/sum caps being re-derived</text>
+<text x="54" y="1061.5" font-size="11.6" fill="#1E293B">Not required: scalar caps already give writable decimals</text>
+<text x="588" y="1027" text-anchor="end" font-size="12" font-weight="700" fill="#D97706">40%</text>
+<rect x="40" y="1186" width="1160" height="96" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="54" y="1207" font-size="13" font-weight="700" fill="#0F172A">MLKEMSmallJConcreteExp.lean  →  decimal literals  →  Solution/MLKEMConcrete.lean</text>
+<text x="54" y="1225" font-size="11.6" fill="#1E293B">instantiate smallJKeyFinderExponent_le_of_bounds at (D, A₁, A₂); norm_num the RHS to a decimal E;</text>
+<text x="54" y="1241.5" font-size="11.6" fill="#1E293B">rewrite the certificate as { time := 2 ^ (E * 64), qubits := 2 ^ (E * 64), space := 2 ^ (E * 64), queries := 0 }</text>
+<text x="54" y="1258.0" font-size="11.6" fill="#1E293B">and lift Uses / SolvesAllInstancesButFraction along exponent ≤ E (monotonicity). 0%</text>
+<text x="1188" y="1207" text-anchor="end" font-size="12" font-weight="700" fill="#94A3B8">0%</text>
+<rect x="40" y="1308" width="1160" height="74" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="54" y="1329" font-size="13" font-weight="700" fill="#0F172A">Final verification + publication</text>
+<text x="54" y="1347" font-size="11.6" fill="#1E293B">lake build Solution.MLKEMConcrete; comparator comparator-mlkem-concrete.json; nanoda;</text>
+<text x="54" y="1363.5" font-size="11.6" fill="#1E293B">#print axioms = [propext, Classical.choice, Quot.sound]; commit; push mathology (9f565ac.. unpushed)</text>
+<text x="1188" y="1329" text-anchor="end" font-size="12" font-weight="700" fill="#94A3B8">0%</text>
+<rect x="40" y="1408" width="1160" height="122" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+<text x="54" y="1429" font-size="13" font-weight="700" fill="#0F172A">Measured risks / constraints</text>
+<text x="54" y="1447" font-size="11.6" fill="#1E293B">(1) `#eval` of a.1, a.2 and smallJKeyFinderExponent: 100% CPU, flat 5.6 GB RSS, no value after 22–25 min</text>
+<text x="54" y="1463.5" font-size="11.6" fill="#1E293B">     → exact-value route is dead; only compositional BOUND proofs are viable.</text>
+<text x="54" y="1480.0" font-size="11.6" fill="#1E293B">    (one earlier &#x27;timeout&#x27; was lake lock contention: 0.34 s CPU in 150 s wall — not a computation)</text>
+<text x="54" y="1496.5" font-size="11.6" fill="#1E293B">(2) The bound is LINEAR in A₁, A₂, so 2^(64*E) has ~1.9*E decimal digits: the time literal must</text>
+<text x="54" y="1513.0" font-size="11.6" fill="#1E293B">    stay the closed power 2 ^ (E * 64); only E itself is written out as a decimal.</text>
+<text x="54" y="1529.5" font-size="11.6" fill="#1E293B">(3) D is the CHEAP input: it enters as 25·(D + (2D+8).size + 2), so D = 2^20 costs exactly</text>
+<text x="54" y="1546.0" font-size="11.6" fill="#1E293B">    26,215,000 in the exponent — about a fifth of the A₂ term at A₂ = 195. textSize_size_le_of_depth</text>
+<text x="54" y="1562.5" font-size="11.6" fill="#1E293B">    already removes 2^D from the arithmetic.  (hosted c ≤ max 15 (treeDepth c) + 2: circ = 12.)</text>
+<text x="54" y="1579.0" font-size="11.6" fill="#1E293B">(4) Alternative certificate if nested `let`s check poorly: per-subtree private theorems, or</text>
+<text x="54" y="1595.5" font-size="11.6" fill="#1E293B">    QL.Heap / Heap.Ordered.tree_cell / Packed.Fits (induction gives treeDepth ≤ p) + share_spec —</text>
+<text x="54" y="1612.0" font-size="11.6" fill="#1E293B">    that route still needs a bound on the heap length, which the 5,093 .xdata defs do not give.</text>
+</svg>

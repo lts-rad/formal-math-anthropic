@@ -196,14 +196,48 @@ def wrapBindings (bindings : Array Binding) (body : Expr) : Expr :=
         acc := mkApp (mkLambda b.name .default ty' acc) val'
     return acc
 
+/-- Wrap `body` in all accumulated `defBindings` as `let`-bindings, abstracting each
+    interned `.const b.name []` into the corresponding bound variable so the kernel
+    never sees an undeclared `_dag.*` constant. -/
+def wrapDefBindings (defBindings : Array DefBinding) (body : Expr) : Expr :=
+  if defBindings.isEmpty then body
+  else Id.run do
+    let n := defBindings.size
+    let mut idxMap : Std.HashMap Name Nat := {}
+    for i in [:n] do
+      if h : i < defBindings.size then
+        idxMap := idxMap.insert defBindings[i].name i
+    let rec go (depth base : Nat) (e : Expr) : Expr :=
+      match e with
+      | .const nm [] =>
+        match idxMap[nm]? with
+        | some i => if i < base then .bvar (depth + (base - 1 - i)) else e
+        | none => e
+      | .app f a => e.updateApp! (go depth base f) (go depth base a)
+      | .lam nm ty b bi => e.updateLambda! bi (go depth base ty) (go (depth + 1) base b)
+      | .forallE nm ty b bi => e.updateForall! bi (go depth base ty) (go (depth + 1) base b)
+      | .letE nm ty v b nd => e.updateLet! (go depth base ty) (go depth base v) (go (depth + 1) base b) nd
+      | .mdata md b => e.updateMData! (go depth base b)
+      | .proj sn idx s => e.updateProj! (go depth base s)
+      | _ => e
+    let mut acc := go 0 n body
+    for k in [:n] do
+      let i := n - 1 - k
+      if h : i < defBindings.size then
+        let b := defBindings[i]
+        let ty' := go 0 i b.type
+        let val' := go 0 i b.val
+        acc := mkLet b.name ty' val' acc
+    return acc
+
 /-! ## 3. Defeq WHNF for `.xdata` / `Prod` / `let` / Projections -/
 
 /-- Reduce `e` to a defeq WHNF without unfolding `Pol`/`Tier`/`Factor`/`Nat`/`BinaryTree` ops. -/
 partial def whnfDefeq (e : Expr) : M Expr := do
   if let some r := (← get).whnfCache[e]? then return r
   modify fun s => { s with steps := s.steps + 1 }
-  if (← get).steps > 150000 then
-    throwError s!"whnfDefeq > 150k: bindings={(← get).bindings.size}, polCache={(← get).polCache.size}, sizeCache={(← get).sizeCache.size}"
+  if (← get).steps > 20000000 then
+    throwError s!"whnfDefeq > 20M: bindings={(← get).bindings.size}, polCache={(← get).polCache.size}, sizeCache={(← get).sizeCache.size}"
   let r ← whnfDefeqStep e
   modify fun s => { s with whnfCache := s.whnfCache.insert e r }
   return r
@@ -249,7 +283,8 @@ where
           whnfDefeq (mkAppN (mkApp args[3]! (mkConst ``Unit.unit)) args[4:])
         else if nm == ``QL.Named.remember && args.size >= 3 then
           let f := args[2]!
-          let p := mkApp4 (mkConst ``Prod.mk [0, 0]) (← inferType f) (mkConst ``Unit) f (mkConst ``Unit.unit)
+          let fTy := mkForall `_ .default args[0]! args[1]!
+          let p := mkApp4 (mkConst ``Prod.mk [0, 0]) fTy (mkConst ``Unit) f (mkConst ``Unit.unit)
           whnfDefeq (mkAppN p args[3:])
         else if nm == ``Prod.fst && args.size >= 3 then
           let sv ← whnfDefeq args[2]!
@@ -266,7 +301,7 @@ where
           let nOpt ← match exprToNat? nv with
             | some n => pure (some n)
             | none =>
-              if !nv.getUsedConstants.any (·.toString.endsWith ".xdata") then
+              if !nv.getUsedConstants.any (fun c => c.toString.endsWith ".xdata" || c.toString.startsWith "_dag.") then
                 let nvRed ← withTransparency .all <| Meta.reduce nv (explicitOnly := false) (skipProofs := true)
                 pure (exprToNat? nvRed)
               else pure none
@@ -299,9 +334,12 @@ where
         else
           return e
       | _ =>
-        let fn' ← whnfDefeq fn
-        if fn' != fn then whnfDefeq (mkAppN fn' args).headBeta
-        else return e
+        if e.isApp then
+          let fn' ← whnfDefeq fn
+          if fn' != fn then whnfDefeq (mkAppN fn' args).headBeta
+          else return e
+        else
+          return e
 
 /-! ## 4. Mutual Proof-Producing Evaluators for `Pol`, `Tier`, `Nat`, `Bool`, `BinaryTree.size` -/
 
@@ -492,11 +530,14 @@ partial def provePol (e : Expr) : M (QL.Pol × Expr) := do
     | _ =>
       -- Handle `Prod.fst (QL.Pol.recall ...)` / `Prod.snd (QL.Pol.recall ...)`
       match ev with
-      | .proj ``Prod idx (.app (.app (.app (.const ``QL.Pol.recall _) _) σ) jExpr) =>
-        let (p, hp) ← provePol (.proj ``Prod idx (mkApp σ jExpr))
-        -- `Pol.recall (Pol.table n σ) σ j = σ j` by `pol_recall_eq`
-        match ev with
-        | .proj ``Prod _ (.app (.app (.app (.const ``QL.Pol.recall _) (.app (.app (.const ``QL.Pol.table _) nE) _)) _) _) =>
+      | .proj ``Prod idx (.app (.app (.app (.const ``QL.Pol.recall _) tblE) σ) jExpr) =>
+        -- `Pol.recall (Pol.table n τ) σ j = σ j` by `pol_recall_eq` only when `τ` is defeq to `σ`
+        let tblW ← whnfDefeq tblE
+        match tblW with
+        | .app (.app (.const ``QL.Pol.table _) nE) τ =>
+          if !(τ == σ || (← isDefEq τ σ)) then
+            throwError s!"provePol: recall table function mismatch"
+          let (p, hp) ← provePol (.proj ``Prod idx (mkApp σ jExpr))
           let hrec := mkApp3 (mkConst ``QL.MLKEMn256.pol_recall_eq) nE σ jExpr
           let projFn := if idx == 0 then mkApp2 (mkConst ``Prod.fst [0, 0]) (mkConst ``QL.Pol) (mkConst ``QL.Pol)
                         else mkApp2 (mkConst ``Prod.snd [0, 0]) (mkConst ``QL.Pol) (mkConst ``QL.Pol)
@@ -768,7 +809,7 @@ elab "prove_nat_eq" : tactic => do
   let some expected := exprToNat? rhsRed | throwError s!"prove_nat_eq: RHS not nat literal: {rhsRed}"
   if n != expected then
     throwError s!"prove_nat_eq: computed {n} ≠ expected {expected}"
-  let fullProof := wrapBindings st.bindings pf
+  let fullProof := wrapDefBindings st.defBindings (wrapBindings st.bindings pf)
   goal.assign fullProof
 
 end QL.MLKEMn256.DAGEval
