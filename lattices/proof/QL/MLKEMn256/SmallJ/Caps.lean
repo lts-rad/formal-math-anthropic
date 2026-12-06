@@ -147,6 +147,18 @@ theorem joinCap_add (q q' n M : ℕ) :
 /-- The `Tier.mul` cap: factor bits add, monomials are the pruned products. -/
 def mulCap (M : ℕ) : ℕ := 2 * M + 2 + max M (max M (M * M))
 
+/-- `mulCap` is monotone: its only nonlinear part is `M * M`. -/
+theorem mulCap_mono {M₁ M₂ : ℕ} (h : M₁ ≤ M₂) : mulCap M₁ ≤ mulCap M₂ := by
+  have h1 : M₁ ≤ Max.max M₂ (Max.max M₂ (M₂ * M₂)) := Nat.le_trans h (Nat.le_max_left _ _)
+  have h2 : M₁ * M₁ ≤ Max.max M₂ (Max.max M₂ (M₂ * M₂)) :=
+    Nat.le_trans (Nat.mul_le_mul h h)
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hmax : Max.max M₁ (Max.max M₁ (M₁ * M₁)) ≤ Max.max M₂ (Max.max M₂ (M₂ * M₂)) :=
+    Nat.max_le.2 ⟨h1, Nat.max_le.2 ⟨h1, h2⟩⟩
+  show 2 * M₁ + 2 + Max.max M₁ (Max.max M₁ (M₁ * M₁)) ≤
+    2 * M₂ + 2 + Max.max M₂ (Max.max M₂ (M₂ * M₂))
+  exact Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ h) (Nat.le_refl _)) hmax
+
 theorem mulCap_ge (M : ℕ) : M ≤ mulCap M := by
   show M ≤ 2 * M + 2 + max M (max M (M * M))
   omega

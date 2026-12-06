@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 SPDX-License-Identifier: Apache-2.0
 -/
 import QL.MLKEMn256.SmallJ.Pol
+import QL.MLKEMn256.SmallJ.Power
 
 /-!
 # Side-condition-free `PolSummary` API
@@ -179,3 +180,27 @@ theorem PolLe.of_one' {c : Factor} {A : List Monomial} {bits wmax deg len : ℕ}
 theorem PolLe.of_shift' {P : Pol} {s : PolSummary} (hP : PolLe P s) :
     PolLe (Pol.shift P) (shiftCap s) := hP.to_safe.of_shift
 
+/-! ## `Pol.power` and `Pol.lg` -/
+
+/-- The bits cap of `Pol.power P e`: the tier cap is first raised by `mulCap` (the same step
+`Pol.pow` and `Pol.mul` need), then charged for the factor powers, the `Factor.above` sizing, and
+the monomials `Tier.powers` produces. -/
+@[reducible] def powerBits (s : PolSummary) (e : Power) : ℕ :=
+  tierPowerBits (mulCap (Max.max (sBits s) ((sTiers s).size + 1))) (Max.max s.width 1) s.maxDeg e
+
+/-- `Pol.power P e`, at the level of whole summaries. -/
+@[reducible] def powerCap (s : PolSummary) (e : Power) : PolSummary :=
+  ⟨joinCap 6 (sTiers s) (powerBits s e),
+    Max.max (Max.max s.width 1 * Max.max s.width 1) 1,
+    tierPowerDeg (Max.max s.width 1) s.maxDeg e,
+    joinCap 6 (sTiers s) (powerBits s e), sTiers s⟩
+
+theorem PolLe.of_power' {P : Pol} {s : PolSummary} (hP : PolLe P s) (e : Power) :
+    PolLe (Pol.power P e) (powerCap s e) :=
+  hP.to_safe.of_power (four_le_sBits _) (one_le_sTiers _) e
+
+/-- `Pol.lg P = Pol.power P Power.digits`: the binary-digit logarithm, costed as a `power`. -/
+@[reducible] def lgCap (s : PolSummary) : PolSummary := powerCap s Power.digits
+
+theorem PolLe.of_lg' {P : Pol} {s : PolSummary} (hP : PolLe P s) : PolLe (Pol.lg P) (lgCap s) :=
+  hP.of_power' Power.digits
