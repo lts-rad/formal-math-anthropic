@@ -92,9 +92,10 @@ theorem prodMatVec_inv_r (u n k m : ℕ) (Ms Madjs : Fin m → BitVec (u * u * n
 
 /-! ## 2. Exact Linear Lifting (`hact`) of `mlkemProductLayerActionPlaced` -/
 
-/-- **Exact Linear Lifting (`hact`) of `mlkemProductLayerActionPlaced`**:
-maps `2^(-m/2) ∑_x |x⟩ ⊗ |ψ, 0⟩` EXACTLY to `2^(-m/2) ∑_x |x⟩ ⊗ |(∏ M_i^{x_i}) · ψ, 0⟩`! -/
-theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk : 1 ≤ k)
+/-- **General Exact Linear Lifting (`hact` for arbitrary `α : BitVec m → ℂ`)** of
+`mlkemProductLayerActionPlaced`: maps `∑_x α(x) |x⟩ ⊗ |ψ, 0⟩` EXACTLY to
+`∑_x α(x) |x⟩ ⊗ |(∏ M_i^{x_i}) · ψ, 0⟩`! -/
+theorem circuitOperator_mlkemProductLayerActionPlaced_hact_forall_alpha (u n k m : ℕ) (hk : 1 ≤ k)
     (I_bv : BitVec (u * u * n * k))
     (hI : ∀ v : BitVec (u * n * k), matVecBitVec u n k I_bv v = v)
     (Ms Madjs : Fin m → BitVec (u * u * n * k))
@@ -102,11 +103,11 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
       matVecBitVec u n k (Madjs i) (matVecBitVec u n k (Ms i) v) = v)
     (hinv_r : ∀ (i : Fin m) (v : BitVec (u * n * k)),
       matVecBitVec u n k (Ms i) (matVecBitVec u n k (Madjs i) v) = v)
-    (ψ : Ket (u * n * k)) :
+    (α : BitVec m → ℂ) (ψ : Ket (u * n * k)) :
     circuitOperator (mlkemProductLayerActionPlaced u n k m hk I_bv Ms Madjs) *ᵥ
-      (fun w => (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+      (fun w => α (lowBits m (ctrlActionRegWires u n k 0) w) *
         embedStateZeroAnc u n k 0 ψ (highBits m (ctrlActionRegWires u n k 0) w)) =
-    (fun w => (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+    (fun w => α (lowBits m (ctrlActionRegWires u n k 0) w) *
       embedStateZeroAnc u n k 0
         (prodMatVecActKet u n k m Madjs (lowBits m (ctrlActionRegWires u n k 0) w) ψ)
         (highBits m (ctrlActionRegWires u n k 0) w)) := by
@@ -114,10 +115,10 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
       (BitVec (m + ctrlActionRegWires u n k 0)) ℂ :=
     circuitOperator (mlkemProductLayerActionPlaced u n k m hk I_bv Ms Madjs)
   have hlhs_decomp : (fun w : BitVec (m + ctrlActionRegWires u n k 0) =>
-      (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+      α (lowBits m (ctrlActionRegWires u n k 0) w) *
         embedStateZeroAnc u n k 0 ψ (highBits m (ctrlActionRegWires u n k 0) w)) =
       fun w => ∑ p : BitVec m × BitVec (u * n * k),
-        ((((Real.sqrt 2 : ℂ) ^ m)⁻¹) * ψ p.2) *
+        (α p.1 * ψ p.2) *
           basisKet (glue p.1 (glue p.2 0#(ctrlActionAuxWires u n k 0))) w := by
     funext w
     dsimp only [ctrlActionRegWires] at w ⊢
@@ -132,7 +133,7 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
         rw [← h1]; exact (glue_low_high w).symm
       rw [Finset.sum_eq_single (x, v)]
       · unfold embedStateZeroAnc
-        change (((Real.sqrt 2 : ℂ) ^ m)⁻¹) * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v else 0) = _
+        change α x * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v else 0) = _
         rw [ite_eq_left ha, hw_eq]
         unfold basisKet; rw [Pi.single_eq_same, mul_one]
       · intro p _ hp
@@ -149,7 +150,7 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
         unfold basisKet; rw [Pi.single_eq_of_ne hne, mul_zero]
       · intro h; exact absurd (Finset.mem_univ _) h
     · unfold embedStateZeroAnc
-      change (((Real.sqrt 2 : ℂ) ^ m)⁻¹) * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v else 0) = _
+      change α x * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v else 0) = _
       rw [ite_eq_right ha, mul_zero]
       symm
       refine Finset.sum_eq_zero fun p _ => ?_
@@ -165,21 +166,21 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
   funext w
   rw [hlhs_decomp]
   change (U *ᵥ fun y => ∑ p : BitVec m × BitVec (u * n * k),
-      (((Real.sqrt 2 : ℂ) ^ m)⁻¹ * ψ p.2) *
+      (α p.1 * ψ p.2) *
         basisKet (glue p.1 (glue p.2 0#(ctrlActionAuxWires u n k 0))) y) w = _
   simp only [Matrix.mulVec, dotProduct]
   simp_rw [Finset.mul_sum]
   rw [Finset.sum_comm]
   have hstep : ∀ p : BitVec m × BitVec (u * n * k),
       ∑ y : BitVec (m + ctrlActionRegWires u n k 0),
-        U w y * ((((Real.sqrt 2 : ℂ) ^ m)⁻¹ * ψ p.2) *
+        U w y * ((α p.1 * ψ p.2) *
           basisKet (glue p.1 (glue p.2 0#(ctrlActionAuxWires u n k 0))) y) =
-      (((Real.sqrt 2 : ℂ) ^ m)⁻¹ * ψ p.2) *
+      (α p.1 * ψ p.2) *
         basisKet (glue p.1 (glue (prodMatVec u n k m Ms p.1 p.2) 0#(ctrlActionAuxWires u n k 0))) w := by
     intro p
-    have hpull : ∀ y, U w y * ((((Real.sqrt 2 : ℂ) ^ m)⁻¹ * ψ p.2) *
+    have hpull : ∀ y, U w y * ((α p.1 * ψ p.2) *
         basisKet (glue p.1 (glue p.2 0#(ctrlActionAuxWires u n k 0))) y) =
-        (((Real.sqrt 2 : ℂ) ^ m)⁻¹ * ψ p.2) *
+        (α p.1 * ψ p.2) *
           (U w y * basisKet (glue p.1 (glue p.2 0#(ctrlActionAuxWires u n k 0))) y) := fun y => by ring
     simp_rw [hpull, ← Finset.mul_sum]
     congr 1
@@ -199,7 +200,7 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
     let v0 := prodMatVecAdj u n k m Madjs x v'
     rw [Finset.sum_eq_single (x, v0)]
     · unfold embedStateZeroAnc prodMatVecActKet
-      change _ = (((Real.sqrt 2 : ℂ) ^ m)⁻¹) * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v0 else 0)
+      change _ = α x * (if a = 0#(ctrlActionAuxWires u n k 0) then ψ v0 else 0)
       rw [ite_eq_left ha, prodMatVec_inv_r u n k m Ms Madjs hinv_r x v', ← hw_eq]
       unfold basisKet; rw [Pi.single_eq_same, mul_one]
     · intro p _ hp
@@ -219,7 +220,7 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
       unfold basisKet; rw [Pi.single_eq_of_ne hne, mul_zero]
     · intro h; exact absurd (Finset.mem_univ _) h
   · unfold embedStateZeroAnc
-    change _ = (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+    change _ = α x *
       (if a = 0#(ctrlActionAuxWires u n k 0) then prodMatVecActKet u n k m Madjs x ψ v' else 0)
     rw [ite_eq_right ha, mul_zero]
     refine Finset.sum_eq_zero fun p _ => ?_
@@ -232,6 +233,27 @@ theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk :
       rw [highBits_glue] at ha'
       exact ha'
     unfold basisKet; rw [Pi.single_eq_of_ne hne, mul_zero]
+
+/-- **Exact Linear Lifting (`hact`) of `mlkemProductLayerActionPlaced`**:
+maps `2^(-m/2) ∑_x |x⟩ ⊗ |ψ, 0⟩` EXACTLY to `2^(-m/2) ∑_x |x⟩ ⊗ |(∏ M_i^{x_i}) · ψ, 0⟩`! -/
+theorem circuitOperator_mlkemProductLayerActionPlaced_hact (u n k m : ℕ) (hk : 1 ≤ k)
+    (I_bv : BitVec (u * u * n * k))
+    (hI : ∀ v : BitVec (u * n * k), matVecBitVec u n k I_bv v = v)
+    (Ms Madjs : Fin m → BitVec (u * u * n * k))
+    (hinv_l : ∀ (i : Fin m) (v : BitVec (u * n * k)),
+      matVecBitVec u n k (Madjs i) (matVecBitVec u n k (Ms i) v) = v)
+    (hinv_r : ∀ (i : Fin m) (v : BitVec (u * n * k)),
+      matVecBitVec u n k (Ms i) (matVecBitVec u n k (Madjs i) v) = v)
+    (ψ : Ket (u * n * k)) :
+    circuitOperator (mlkemProductLayerActionPlaced u n k m hk I_bv Ms Madjs) *ᵥ
+      (fun w => (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+        embedStateZeroAnc u n k 0 ψ (highBits m (ctrlActionRegWires u n k 0) w)) =
+    (fun w => (((Real.sqrt 2 : ℂ) ^ m)⁻¹) *
+      embedStateZeroAnc u n k 0
+        (prodMatVecActKet u n k m Madjs (lowBits m (ctrlActionRegWires u n k 0) w) ψ)
+        (highBits m (ctrlActionRegWires u n k 0) w)) :=
+  circuitOperator_mlkemProductLayerActionPlaced_hact_forall_alpha u n k m hk
+    I_bv hI Ms Madjs hinv_l hinv_r (fun _ => ((Real.sqrt 2 : ℂ) ^ m)⁻¹) ψ
 
 /-! ## 3. Exact Homomorphism Product Decomposition of `mlkemLayerQuotHom` -/
 

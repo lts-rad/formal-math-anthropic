@@ -178,16 +178,10 @@ theorem approxHides_packedTensor {G : Type} [Group G] {r : ℕ} (hr : 0 < r)
 
 /-! ## 3. Complete `ν`-Copy Tensor HSP Episode Membership Theorem -/
 
-/-- **Complete `ν`-Copy Tensor-Amplified HSP Episode Membership Theorem**:
-Given:
-- a `c`-hiding single-copy state `Φ : Ket r` (`0 < r`, `‖Φ‖ ≤ 1`),
-- a single-copy prep circuit `prep` with `‖U_prep |0⟩ - Φ‖ ≤ ε` and `‖U_prep |0⟩‖ ≤ 1`,
-- a control-diagonal single-copy action `action` implementing `ρ.act (prodElem x)`,
-
-the `ν`-copy tensor episode `tensorHSPEpisodePlaced m r ν prep action` outputs a sample
-`y ∈ xorOrth H` with probability **`≥ 1 - 2 * (ν * ε)`** (and hides `K_full` with overlap
-parameter **`c ^ ν`**, e.g. `1 / 256` at `c = 1 / 2, ν = 8`)! -/
-theorem val_tensorHSPEpisode_mem_ge {R : Lang.Ctx} {G : Type} [Group G]
+/-- **Complete `ν`-Copy Tensor-Amplified HSP Episode Membership Theorem (Fixed-`Φ` `hact`)**:
+Same as `val_tensorHSPEpisode_mem_ge`, requiring `hact` only at the FIXED single-copy state `Φ`
+(so zero-ancilla circuits like `mlkemProductLayerActionPlaced` plug in directly!). -/
+theorem val_tensorHSPEpisode_mem_ge_at {R : Lang.Ctx} {G : Type} [Group G]
     {N : Subgroup G} [N.Normal] {K_full : Subgroup G} (hN : N ≤ K_full)
     (m r ν : ℕ) (hm : 0 < m) (hr : 0 < r)
     (ρ : Sieve.Representation G (BitVec r)) (Φ : Ket r) (c : ℝ)
@@ -202,9 +196,9 @@ theorem val_tensorHSPEpisode_mem_ge {R : Lang.Ctx} {G : Type} [Group G]
     (hprep_norm : ketNorm (circuitOperator prep *ᵥ Ket.zero r) ≤ 1)
     (hPhi_norm : ketNorm Φ ≤ 1)
     (hprep_err : ketNorm (circuitOperator prep *ᵥ Ket.zero r - Φ) ≤ ε)
-    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
-      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
-        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ φ) (highBits m r u))
+    (hact : ∀ (α : BitVec m → ℂ) (u : BitVec (m + r)),
+      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * Φ (highBits m r v))) u =
+        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ Φ) (highBits m r u))
     (rc : R.Val) (w0 : Fin (m + ν * r) → Crypto.Word) :
     (1 : ℝ) - 2 * ((ν : ℝ) * ε) ≤
       Comp.val ((Comp.simulate (Oracle.withCoin (ar := Arity.empty) nofun) 0
@@ -262,8 +256,8 @@ theorem val_tensorHSPEpisode_mem_ge {R : Lang.Ctx} {G : Type} [Group G]
         ((packedTensorRep hr ρ ν).act (prodElem (lowBits m (ν * r) w)) *ᵥ packedTensorState Φ ν)
           (highBits m (ν * r) w)) := by
     funext w
-    have h1 := circuitOperator_tensorCtrlActionPlaced_mulVec m r ν action
-      (fun x => ρ.act (prodElem x)) hact (fun _ => ((Real.sqrt 2 : ℂ) ^ m)⁻¹) Φ w
+    have h1 := circuitOperator_tensorCtrlActionPlaced_mulVec_at m r ν action
+      (fun x => ρ.act (prodElem x)) Φ hact (fun _ => ((Real.sqrt 2 : ℂ) ^ m)⁻¹) w
     rw [packedTensorRep_mulVec_packedTensorState hr ρ ν]
     exact h1
   exact val_stabHSPEpisode_mem_of_approxHides_prod hN m (ν * r) hm
@@ -272,14 +266,51 @@ theorem val_tensorHSPEpisode_mem_ge {R : Lang.Ctx} {G : Type} [Group G]
     (tensorPrepPlaced m r ν prep) (tensorCtrlActionPlaced m r ν action)
     ((ν : ℝ) * ε) hprep_ν hact_ν rc w0
 
-/-- **Complete `ν = 8` Tensor-Amplified Full-Span Recovery Theorem (`≥ 1 - 1 / 1024`)**:
-For ANY `1 / 2`-hiding single-copy state `Φ : Ket r` prepared to L2 accuracy `≤ 2^(-36)` by `prep`,
-and ANY control-diagonal single-copy action `action` implementing `ρ.act (prodElem x)`,
-`m * 28` independent runs of the `ν = 8` tensor episode `tensorHSPEpisodePlaced m r 8 prep action`
-recover the EXACT full orthogonal complement `xorOrth H` with probability **`≥ 1 - 1 / 1024`**
-(for any `m ≤ 16384`, covering ML-KEM-512 `m = 3200`, ML-KEM-768 `m = 6272`, and
-ML-KEM-1024 `m = 10368`!)! -/
-theorem val_tensor8HSPEpisode_full_span_ge {G : Type} [Group G]
+/-- **Complete `ν`-Copy Tensor-Amplified HSP Episode Membership Theorem**:
+Given:
+- a `c`-hiding single-copy state `Φ : Ket r` (`0 < r`, `‖Φ‖ ≤ 1`),
+- a single-copy prep circuit `prep` with `‖U_prep |0⟩ - Φ‖ ≤ ε` and `‖U_prep |0⟩‖ ≤ 1`,
+- a control-diagonal single-copy action `action` implementing `ρ.act (prodElem x)`,
+
+the `ν`-copy tensor episode `tensorHSPEpisodePlaced m r ν prep action` outputs a sample
+`y ∈ xorOrth H` with probability **`≥ 1 - 2 * (ν * ε)`** (and hides `K_full` with overlap
+parameter **`c ^ ν`**, e.g. `1 / 256` at `c = 1 / 2, ν = 8`)! -/
+theorem val_tensorHSPEpisode_mem_ge {R : Lang.Ctx} {G : Type} [Group G]
+    {N : Subgroup G} [N.Normal] {K_full : Subgroup G} (hN : N ≤ K_full)
+    (m r ν : ℕ) (hm : 0 < m) (hr : 0 < r)
+    (ρ : Sieve.Representation G (BitVec r)) (Φ : Ket r) (c : ℝ)
+    (happrox : ApproxHides ρ K_full c Φ)
+    (prodElem : BitVec m → G) (qhom : BitVec m → G ⧸ N)
+    (hq0 : qhom 0#m = 1)
+    (hqxor : ∀ x y : BitVec m, qhom (x ^^^ y) = qhom x * qhom y)
+    (hprod_q : ∀ x : BitVec m, (prodElem x : G ⧸ N) = qhom x)
+    (prep : List (Placed r Crypto.Gate))
+    (action : List (Placed (m + r) Crypto.Gate))
+    (ε : ℝ)
+    (hprep_norm : ketNorm (circuitOperator prep *ᵥ Ket.zero r) ≤ 1)
+    (hPhi_norm : ketNorm Φ ≤ 1)
+    (hprep_err : ketNorm (circuitOperator prep *ᵥ Ket.zero r - Φ) ≤ ε)
+    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
+      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
+        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ φ) (highBits m r u))
+    (rc : R.Val) (w0 : Fin (m + ν * r) → Crypto.Word) :
+    (1 : ℝ) - 2 * ((ν : ℝ) * ε) ≤
+      Comp.val ((Comp.simulate (Oracle.withCoin (ar := Arity.empty) nofun) 0
+        ((compilePlacedEpisode (R := R) (m + ν * r) (by omega)
+          (tensorHSPEpisodePlaced m r ν prep action)).den rc (w0, ())) []).map
+        fun res =>
+          let y : BitVec m := BitVec.ofFnLE fun i : Fin m =>
+            decide (res.1.1 ⟨i.val, by omega⟩ = (1 : Crypto.Word))
+          if y ∈ xorOrth (Finset.univ.filter fun x => prodElem x ∈ K_full)
+            then (1 : ℝ) else 0)
+        (Ket.zero 0) :=
+  val_tensorHSPEpisode_mem_ge_at hN m r ν hm hr ρ Φ c happrox prodElem qhom hq0 hqxor hprod_q
+    prep action ε hprep_norm hPhi_norm hprep_err (fun α u => hact α Φ u) rc w0
+
+/-- **Complete `ν = 8` Tensor-Amplified Full-Span Recovery Theorem (Fixed-`Φ` `hact`, `≥ 1 - 1 / 1024`)**:
+Same as `val_tensor8HSPEpisode_full_span_ge`, requiring `hact` only at the FIXED target state `Φ`
+(so zero-ancilla action circuits like `mlkemProductLayerActionPlaced` plug in directly!). -/
+theorem val_tensor8HSPEpisode_full_span_ge_at {G : Type} [Group G]
     {N : Subgroup G} [N.Normal] {K_full : Subgroup G} (hN : N ≤ K_full)
     (m_in m r : ℕ) (hm : 0 < m) (hm_le : m ≤ 16384) (hr : 0 < r)
     (ρ : Sieve.Representation G (BitVec r)) (Φ : Ket r)
@@ -293,9 +324,9 @@ theorem val_tensor8HSPEpisode_full_span_ge {G : Type} [Group G]
     (hprep_norm : ketNorm (circuitOperator prep *ᵥ Ket.zero r) ≤ 1)
     (hPhi_norm : ketNorm Φ ≤ 1)
     (hprep_err : ketNorm (circuitOperator prep *ᵥ Ket.zero r - Φ) ≤ (2 : ℝ) ^ (-36 : ℤ))
-    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
-      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
-        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ φ) (highBits m r u))
+    (hact : ∀ (α : BitVec m → ℂ) (u : BitVec (m + r)),
+      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * Φ (highBits m r v))) u =
+        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ Φ) (highBits m r u))
     (bits : Fin m_in → Crypto.Word)
     (ep0 : Fin (m + 8 * r) → Crypto.Word)
     (bank0 : Fin ((m * 28) * m) → Crypto.Word) :
@@ -358,8 +389,8 @@ theorem val_tensor8HSPEpisode_full_span_ge {G : Type} [Group G]
         ((packedTensorRep hr ρ 8).act (prodElem (lowBits m (8 * r) w)) *ᵥ packedTensorState Φ 8)
           (highBits m (8 * r) w)) := by
     funext w
-    have h1 := circuitOperator_tensorCtrlActionPlaced_mulVec m r 8 action
-      (fun x => ρ.act (prodElem x)) hact (fun _ => ((Real.sqrt 2 : ℂ) ^ m)⁻¹) Φ w
+    have h1 := circuitOperator_tensorCtrlActionPlaced_mulVec_at m r 8 action
+      (fun x => ρ.act (prodElem x)) Φ hact (fun _ => ((Real.sqrt 2 : ℂ) ^ m)⁻¹) w
     rw [packedTensorRep_mulVec_packedTensorState hr ρ 8]
     exact h1
   have hH_orth : IsXorSubgroup (xorOrth H_j) := xorOrth_isXorSubgroup H_j
@@ -405,6 +436,47 @@ theorem val_tensor8HSPEpisode_full_span_ge {G : Type} [Group G]
   dsimp only [ep, H_j] at hfull
   convert hnum.trans hfull
   norm_num
+
+/-- **Complete `ν = 8` Tensor-Amplified Full-Span Recovery Theorem (`≥ 1 - 1 / 1024`)**:
+For ANY `1 / 2`-hiding single-copy state `Φ : Ket r` prepared to L2 accuracy `≤ 2^(-36)` by `prep`,
+and ANY control-diagonal single-copy action `action` implementing `ρ.act (prodElem x)`,
+`m * 28` independent runs of the `ν = 8` tensor episode `tensorHSPEpisodePlaced m r 8 prep action`
+recover the EXACT full orthogonal complement `xorOrth H` with probability **`≥ 1 - 1 / 1024`**
+(for any `m ≤ 16384`, covering ML-KEM-512 `m = 3200`, ML-KEM-768 `m = 6272`, and
+ML-KEM-1024 `m = 10368`!)! -/
+theorem val_tensor8HSPEpisode_full_span_ge {G : Type} [Group G]
+    {N : Subgroup G} [N.Normal] {K_full : Subgroup G} (hN : N ≤ K_full)
+    (m_in m r : ℕ) (hm : 0 < m) (hm_le : m ≤ 16384) (hr : 0 < r)
+    (ρ : Sieve.Representation G (BitVec r)) (Φ : Ket r)
+    (happrox : ApproxHides ρ K_full (1 / 2 : ℝ) Φ)
+    (prodElem : BitVec m → G) (qhom : BitVec m → G ⧸ N)
+    (hq0 : qhom 0#m = 1)
+    (hqxor : ∀ x y : BitVec m, qhom (x ^^^ y) = qhom x * qhom y)
+    (hprod_q : ∀ x : BitVec m, (prodElem x : G ⧸ N) = qhom x)
+    (prep : List (Placed r Crypto.Gate))
+    (action : List (Placed (m + r) Crypto.Gate))
+    (hprep_norm : ketNorm (circuitOperator prep *ᵥ Ket.zero r) ≤ 1)
+    (hPhi_norm : ketNorm Φ ≤ 1)
+    (hprep_err : ketNorm (circuitOperator prep *ᵥ Ket.zero r - Φ) ≤ (2 : ℝ) ^ (-36 : ℤ))
+    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
+      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
+        α (lowBits m r u) * (ρ.act (prodElem (lowBits m r u)) *ᵥ φ) (highBits m r u))
+    (bits : Fin m_in → Crypto.Word)
+    (ep0 : Fin (m + 8 * r) → Crypto.Word)
+    (bank0 : Fin ((m * 28) * m) → Crypto.Word) :
+    (1 : ℝ) - 1 / 1024 ≤
+      Comp.val ((Comp.simulate (Oracle.withCoin (ar := Arity.empty) nofun) 0
+        ((sampleBankBlocksStmt m_in (m * 28) m (m + 8 * r) 28 (by omega)
+          (compilePlacedEpisode (R := [.data (.vec m_in .one)]) (m + 8 * r) (by omega)
+            (tensorHSPEpisodePlaced m r 8 prep action))
+          0 m (by rw [Nat.zero_add])).den (bits, ()) (ep0, bank0, ())) []).map
+        fun res =>
+          if xorSpan (bankRows res.1.2.1 (m * 28) le_rfl) =
+            xorOrth (Finset.univ.filter fun x : BitVec m => prodElem x ∈ K_full)
+          then (1 : ℝ) else 0)
+        (Ket.zero 0) :=
+  val_tensor8HSPEpisode_full_span_ge_at hN m_in m r hm hm_le hr ρ Φ happrox prodElem qhom hq0 hqxor
+    hprod_q prep action hprep_norm hPhi_norm hprep_err (fun α u => hact α Φ u) bits ep0 bank0
 
 end QL.MLKEMn256
 
