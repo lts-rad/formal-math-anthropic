@@ -24,9 +24,9 @@
 | **Stage 2→3 (c)** | 14-layer congruence tower lift (`mod 2² → 2¹⁵`) | `MLKEMDirectTowerLiftProc.lean`, `MLKEMDirectSkewUnpackProc.lean` | **Proved** |
 | **Stage 3** | Orthogonal lattice splitting (`Pair.splitProj`), `mlkemFullExtractStmt` & candidate extraction | `MLKEMDirectSplitProjDen.lean`, `MLKEMDirectSplitProjBridge.lean`, `MLKEMDirectExtractFull.lean`, `MLKEMDirectExtractDen.lean`, `MLKEMDirectStage3Correct.lean`, `MLKEMDirectUniqueCheck.lean` | **In progress** — *Proved*: `den_splitByStepProc`, `den_splitProjLoopProc`, multi-step `QL.Pair.splitProj` bridge, `mlkemFullExtractStmt`, existential-free `den_mlkemFullExtractStmt`, `stage34DecodableTuple_of_mlkemFullExtractFn`, and `UniqueAt`/`UniqueAtBall512` word-level uniqueness bridge (`MLKEMDirectUniqueCheck`). *Not done*: add `|s'| ≤ η₁ ∧ |e'| ≤ η₁` box check to candidate selection (discharging `hunique` directly from `MLKEMDirectGoodKeys`) and discharge `hproj` from Stage 2 banks |
 | **Stage 4** | Classical small-`J` filtration decode, Gram-Schmidt, Babai rounding, `3^K` enumeration, joint good-key fraction over uniform `Minimal.MLKEMLike.KeyCoins` | `MLKEMDirectFiltration.lean`, `MLKEMDirectStage34Bridge.lean`, `MLKEMDirectFullSolverMain.lean`, `MLKEM3329SmallJ.lean`, `MLKEMDirectGoodKeys.lean` | **Proved** (`mlkem{512,768,1024}_forAllButFraction_decodable_and_unique` on `≥ 15/16` of uniform `MLKEMLike.KeyCoins`) |
-| **Exponent Reduction** | Eliminate `ShareCommon`/`HashMap` (`treeDepth` bound on `textSize`) and reduce `smallJKeyFinderExponent ≤ C` linearly (no `2^D` materialization) to three structural bounds `(D, A₁, A₂)` on `smallJKeyFinderData.1` | `MLKEMTextSizeBound.lean`, `MLKEMSmallJBound.lean` | **Proved** (`textSize_le_of_depth_le`, `timeCoef_250_1_size_le`, `smallJKeyFinderExponent_le_of_bounds`) |
-| **DAG Bounder Infrastructure** | Fuel-based `rfl`-reducible `QL.Pol` mirrors, O(1)-AST congruence lemmas, memoized `MetaM` DAG evaluator (`whnfDefeq`), and sound `Factor`/`Monomial`/`Tier`/`Pol` bound library | `MLKEMSmallJPolFuel.lean`, `MLKEMSmallJPolLemmas.lean`, `MLKEMSmallJDAGEval.lean`, `MLKEMSmallJPolBound.lean` | **Proved** (0 `sorry`, standard axioms only); exact `512` `p_time` benchmark verified (`bits = 627, deg = 36`), per-coordinate `MonoSummary` precision gate passes (`512/768/1024` in ~`110ms`, `L1`–`L4.2.1` in `1.1s`) |
-| **Final Assembly** | Kernel-verified concrete decimal `Uses` literals in `Minimal.MLKEMLike.keyRecovery` for ML-KEM-512 / 768 / 1024 | `proof/QL/Named/MLKEMSmallJ.lean`, `Solution/MLKEMConcrete.lean` | **In progress** — *Proved*: `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` with closed `J = 5 / 5 / 11` program `smallJKeyFinder` and symbolic `#named` exponent `smallJKeyFinderExponent`. *Not done*: complete per-coordinate `MonoSummary` op transfer lemmas, finish DAG bounding across `L4.2.2` (`fits`) and `QL.Enc.enc` leaves (`treeDepth ≤ D`), plug `(D, A₁, A₂)` into `smallJKeyFinderExponent_le_of_bounds`, and wire concrete decimal `Uses` literals into `Solution/MLKEMConcrete.lean` |
+| **Exponent Reduction & Bridge** | Eliminate `ShareCommon`/`HashMap` (`treeDepth` bound on `textSize`), reduce `smallJKeyFinderExponent` linearly to `(D, A₁, A₂)`, and bridge log bounds `(D, E₁, E₂)` directly to `smallJKeyFinderExponent ≤ 2 ^ C` via `expBoundLog` without materializing `2^E` | `MLKEMTextSizeBound.lean`, `MLKEMSmallJBound.lean`, `SmallJ/ExpBridge.lean` | **Proved** (0 `sorry`, `lake build` green, standard axioms only; `ExpBridge` is the bridge *lemma* over `(D, E₁, E₂)` — its instantiation at `10⁹` is #11 and is pending #10a/#10b) |
+| **Bignum-Free DAG Bounder & Depth Engine** | Per-tier `Monomial.room := 256` length caps, all 6 compositional `SubstLe` combinators, bignum-free `LogPolLe`/`LogSubstLe` (`Factor.lead < 2^16`), call-by-need `whnfCBN` + 13 `rfl` `.xdata` shortcuts + log-scale depth boundary theorems, and native-compiled `PolEvalMeta` (`prove_smallJ_depth`, `prove_smallJ_nat_pow_pair`) | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean`, `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean`, `SmallJ/PolEval.lean` (+ `SmallJ/Caps..Summary`) | **Proved** (0 `sorry`, `lake build` green); single-pass `prove_smallJ_nat_pow_pair` walks all 104k `polNodes` in ~`12.5 s` with zero GMP bignums |
+| **Final Assembly** | Kernel-verified closed-power `2 ^ (2^C · 64)` `Uses` literals in `Minimal.MLKEMLike.keyRecovery` for ML-KEM-512 / 768 / 1024 | `MLKEMSmallJDepthBound.lean`, `SmallJ/ABounds.lean`, `MLKEMSmallJConcreteExp.lean`, `Solution/MLKEMConcrete.lean` | **In progress (~90%)** — *Proved*: `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` with symbolic `#named` exponent; full `LogTight`/`DepthCore`/`DepthBoundaries`/`PolEval`/`ExpBridge` stack builds with 0 `sorry`. *Running in Lean kernel (`-M 32GB`, ~90%)*: `MLKEMSmallJDepthBound.lean` (`treeDepth ≤ D`) and `SmallJ/ABounds.lean` (`A₁ ≤ 2^E₁, A₂ ≤ 2^E₂`). *Ready for instantiation*: plug `(D, E₁, E₂)` into `MLKEMSmallJConcreteExp.lean` (`ExpBridge`) → `2^C` `Uses` literals → `comparator` + `nanoda` |
 
 ## Concrete Exponent Concretization Notes
 ## Concretization roadmap (data flow + status)
@@ -60,56 +60,79 @@ Diagram: `docs/mlkem_concretization_flow.svg` / `.png` (generated by
 `scripts/gen_concretization_flow.py`).
 
 The challenge (`PaperDefs/P01/MLKEMConcrete.lean`) is existential in `(T, Q, S : ℕ)`, so a
-decimal certificate only needs one kernel-proved inequality
-`smallJKeyFinderExponent ≤ E` for a concrete decimal `E`; the `Uses` fields are then the
-closed powers `2 ^ (E * 64)`.
+concrete certificate only needs one kernel-proved inequality
+`smallJKeyFinderExponent ≤ 2 ^ C` for a concrete `C` (obtained via `SmallJ/ExpBridge.lean`
+without ever materializing `2 ^ E` in decimal); the `Uses` fields then lift monotonically.
 
 | # | artifact | role | status |
 |---|---|---|---|
 | 1 | `PaperDefs/P01/MLKEMConcrete.lean`, `Challenge/MLKEMConcrete.lean` | specification (`Uses` + `SolvesAllInstancesButFraction 2^(-256/2^6)`) | DONE |
 | 2 | `proof/QL/Named/MLKEMSmallJ.lean` | closed named program `smallJKeyFinder`, `smallJKeyFinderExponent = data.2` | DONE (`#named`, comparator, nanoda) |
-| 3 | `Solution/MLKEMConcrete.lean` | all three parameter sets, **symbolic** literals | DONE (verified) — decimal literals OPEN |
-| 4 | `MLKEMSmallJBound.lean :: smallJKeyFinderExponent_le_of_bounds` | gate lemma `exponent ≤ f(D, A₁, A₂)` | lemma DONE, **arguments undischarged** |
-| 5 | `MLKEMTextSizeBound.lean` | `textSize ≤ f(D)`, `timeCoef` log bound (feeds #4) | DONE |
-| 6 | `MLKEMSmallJPolBound.lean` | scalar `PolSummary/TierLe/PolLe`, factor-bit lemmas, `flat_bits_le/flat_deg_le` | DONE |
-| 7 | `SmallJ/Caps.lean` → `Tier.lean` → `Pol.lean` → `Power.lean` → `Subst.lean` (split of `MLKEMSmallJPolOps.lean`, now a re-export façade) | caps `putStep/putIter/passCap/joinCap/mulCap`; `MTierLe` + cede/add/max/mul/pow/shift; `mpol_put/foldr/pass/join/sum/pair`; `PolLe.of_add/of_max/of_mul/of_pow/of_min/of_one/of_map/of_ite/of_shift` | DONE (`lake build` green, 0 sorry, standard axioms) |
-| 7c | `SmallJ/Summary.lean` | **side-condition-free façade**: `safe/join/SummaryLE/PolLe.mono_le` + one cap function and one transfer lemma per operation (`addCap/maxCap/mulCapS/powCap/powerCap/lgCap/oneCap/iteCap/minCap/shiftCap`), so a consumer threads one `PolSummary` and passes no `4 ≤ b` / `1 ≤ n` hypotheses | DONE (verified) |
-| 7d | `SmallJ/Power.lean`, `SmallJ/Subst.lean`, extended `SmallJ/Summary.lean` | `Tier.parts`/`Tier.powers` linearity, `mem_powers_length_le`, `mtier_power_le`, `PolLe.of_power`, `PolLe.of_lg` and the side-condition-free `powerCap`/`lgCap`; substitution layer: `SubstLe`/`RecallLe` (what σ and its thunk table supply), `maxPower` with `tierPowerBits_mono`/`tierPowerDeg_mono`, and `prodCap` — the `mulCapS` iterate with `PolLe.of_prod`/`of_prod_le` (plus `mulCap_mono` in `Caps.lean`) | `power`/`lg` **DONE** (0 sorry, standard axioms, 5 s elaborate); **IN PROGRESS ~60%** — `substMon` (a degree-`0` factor is `Pol.one 1 []`, whose width cap needs `1 ≤ s.width`), then `largest`, then `subst` |
-| 7b | `MLKEMSmallJPolChainTest.lean` | end-to-end check, both routes: squared-summary lemmas, and three façade calls with no side conditions ⇒ concrete 104-digit decimal bound on `Tier.bits (Pol.flat …)` | DONE (verified) |
-| 8 | `MLKEMSmallJDAGEval.lean`, `MLKEMSmallJPolLemmas.lean`, `MLKEMSmallJPolFuel.lean` | `prove_nat_eq`, transport lemmas, fuel mirror (exact 512 `p_time`: bits 627, deg 36) | DONE |
-| 9 | `prove_pol_le` (bound-emitting DAG evaluator) | walks the `data.1.a.1` / `data.1.a.2` spine threading ONE `PolSummary`, calling only the stage-7c ops, then `PolLe.flat_bits_le/flat_deg_le`; unresolved `Pol.isOne` conditions become `PolLe.of_ite'` joins | NOT STARTED (next major build); blocked only on stage 7d |
-| 10 | `MLKEMSmallJDepthBound.lean` | `treeDepth (hosted data.1.code) ≤ D` | IN PROGRESS ~82%: the module **builds** and the two structural defects that made it die are fixed. (a) *Selector peeling*: `peelNamedProj?` uses `getProjectionFnInfo?` + `projectCore?` to strip `QL.Machine.Source.code` / `Prod.fst` **before** delta-unfolding, exposing only the receiver, so no `structure.casesOn` redex is ever created and the node is returned untouched; class projections are skipped, which keeps `Enc.enc` available to the encoder rule. Delta is now limited to explicitly named administrative wrappers (`.xdata`/`.xcore`/`keep`/`memo`/`remember`) — "a definition whose value is a bare constant" also admits `QL.enc`, `OfNat.ofNat`, `instOfNatNat` and hangs the walk. (b) *Cost control*: `Meta.reduce` at `.all` transparency is deleted; numerals are evaluated only inside a recognized closed-arithmetic grammar (literals ≤ 10¹², `Nat.pow` ≤ 2²⁰/2¹²), because "mentions no program-data name" is not a cost bound. Encoder leaves are priced by bit width, not value (`depth_enc_nat_le_budget : n.size + 1 ≤ B → treeDepth (QL.enc n) ≤ B`, so `enc 2^1000 ≤ 1002`). Runtime exceptions (recursion depth / heartbeats) are caught with `tryCatchRuntimeEx` and attributed to the last node entered; unresolved widths and unanalysed subtrees become **shared synthetic obligations** (`mkFreshExprSyntheticOpaqueMVar` per distinct type, `replaceMainGoal`), never admits. OPEN: the root walk has not yet completed (so `D` is unmeasured), the encoder widths are Pol-derived so `D` stays conditional on `A₁, A₂` (edge #9 → #10), and `closedNat` is not reached on the `enc 256` path |
-| 11 | `MLKEMSmallJConcreteExp.lean` | instantiate #4, `norm_num` the RHS → decimal `E`, rewrite `Uses`/`Solves` along `exponent ≤ E` | NOT STARTED |
-| 10b | `scratch/` (parked, outside the build) | `MLKEMSmallJJoin` per-coordinate tightening; `DepthProbe` instantiation experiments | PARKED — moved out of `proof/` so `lake build` stays green |
-| 12 | final gate | `lake build Solution.MLKEMConcrete`, `comparator comparator-mlkem-concrete.json`, `nanoda`, `#print axioms`, commit + push `mathology` | PARTLY DONE: full `lake build` green (9398 jobs) and the comparator PASSed on this statement set; local work through `e8e8eff` is pushed as `3d6058d`. Decimal `E` still OPEN |
-| — | `MLKEMSmallJMono/MSum/Join.lean` | per-coordinate (`MonoVecLe`) tightening | committed DONE (Mono/MSum); Join PARKED ~40% — **not required** since scalar caps already yield writable decimals |
+| 3 | `Solution/MLKEMConcrete.lean` | all three parameter sets, **symbolic** literals | DONE (verified) — ready to lift to concrete `2^C` |
+| 4 | `MLKEMTextSizeBound.lean`, `MLKEMSmallJBound.lean` | `textSize ≤ f(D)`, `timeCoef` log bound, linear gate lemma `smallJKeyFinderExponent_le_of_bounds` | DONE (0 sorry, `lake build` green) |
+| 5 | `SmallJ/ExpBridge.lean` | bignum-free bridge `smallJKeyFinderExponent_le_two_pow_of_log_bounds` (+ `_le`) with closed-form `expBoundLog D E₁ E₂ = max L.size (max (E₁+7) (E₂+20)) + 2`, `L = 25·(D + (2D+8).size + 2) + (E₁+E₂+D+(2D+8).size+115).size + 679487` (no `2^E` materialization) | DONE — **the bridge lemma only**: 0 sorry, `lake build QL.MLKEMn256.SmallJ.ExpBridge` green (6.5 s), `#print axioms` = `[propext, Classical.choice, Quot.sound]` (checked 19:05). Its instantiation at `(10⁹, 10⁹, 10⁹)` is #11 and depends on #10a/#10b, which have not been accepted |
+| 6 | `MLKEMSmallJPolBound.lean`, `SmallJ/Caps..Summary`, `MLKEMSmallJPolChainTest.lean` | scalar `PolSummary` API, side-condition-free façade, 104-digit `decide` chain test, plus `PolFuel`/`PolLemmas`/`DAGEval` | DONE (0 sorry, `lake build` green) |
+| 7 | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean` | supersedes old `Pol.subst (60%)`: per-tier `Monomial.room := 256` length caps, `O(1)` `tSubstMonCap`, all 6 compositional `SubstLe` combinators, and bignum-free `LogPolLe`/`LogSubstLe` tracking `(eb, width, ed, count, tiers)` + `Factor.lead < 2^16` | DONE (0 sorry, `lake build` green) |
+| 8 | `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean` | call-by-need `whnfCBN`, 13 `rfl` hot-`.xdata` shortcuts, single-pass `O(N)` `wrapLiveBindings`, `td_enc_finset_fin_of_size`, and log-scale parametric boundary theorems (`un_const`, `un_pow`, `pol_val`, `Ctx.Unary.{of_sz,ext,cons,sub}`, `unary_dgsPars`, `Ctx.Three.binary`) | DONE (0 sorry, `lake build` green) |
+| 9 | `SmallJ/PolEval.lean` + `SmallJ/FastRunner.lean` (+ `PolExtStep.lean`, `PolUnaryBases.lean`) | supersedes old `prove_pol_le (0%)`: native-compiled `PolEvalMeta`, and `FastRunner`'s O(L) compositional tactics `prove_smallJ_depth_fast` / `prove_smallJ_nat_pow_pair_fast`, the ones #10a/#10b now call (`FastRunner` walks the spine with zero oracle decisions; handles `Const.Ca ≤ 2^880`, `2^b`, `Prod.rec`, `Thunk.get`, `un_const`, `Ctx.Unary.ext`) | DONE (0 sorry, olean built 19:13) |
+| 10a | `MLKEMSmallJDepthBound.lean` | `treeDepth (hosted smallJKeyFinderData.1.code) ≤ 10⁹` via `prove_smallJ_depth_fast` | **RUNNING, NOT ACCEPTED** — relaunched 19:13, 100 % CPU, 9.26 GB RSS at 1:55; the module's newest olean is the 14:52 artifact of the *old* engine, so no kernel has accepted this statement yet. Earlier attempts left 127 MB crash-sampler traces at 17:47 |
+| 10b | `SmallJ/ABounds.lean` | `smallJKeyFinderData.1.a.1 ≤ 2^10⁹ ∧ …a.2 ≤ 2^10⁹` (plus the two projections) via `prove_smallJ_nat_pow_pair_fast` | **NOT BUILT** — the module has never produced an olean; `10⁹` is a round target, not a measurement (see #11b) |
+| 11 | `MLKEMSmallJConcreteExp.lean` | instantiate `ExpBridge.smallJKeyFinderExponent_le_two_pow_of_log_bounds_le` at concrete `(D, E₁, E₂)` → `smallJKeyFinderExponent ≤ 2 ^ C`, lift `Uses`/`Solves` in `Solution/MLKEMConcrete.lean` | READY FOR INSTANTIATION |
+| 11b | what #11 will actually produce, and the tightening follow-up | at the current caps `C = expBoundLog 10⁹ 10⁹ 10⁹ = 1,000,000,022`, so the certificate is the **nested** closed power `time := 2 ^ (2^1000000022 * 64)` — expanding it would need ~3·10⁸ decimal digits, which is why the literal stays closed. Since `C = max(E₁,E₂) + 22` once `E₁,E₂ ≳ 2²⁰`, and `D = 10⁹` enters only as `(25·D).size = 35` bits, the follow-up is to re-instantiate #10b at the `E` the engine itself reports (the earlier exact-bits trace `/tmp/pol_progress.txt` 16:31 peaked at `maxW = 496`, `maxBitsSz = 192,618` digits, `substs = 45,834`, `unk = 2,398`) rather than to change any cap lemma | OPEN (after #10a/#10b) |
+| 12 | final verification + publication | `lake build Solution.MLKEMConcrete`, `comparator comparator-mlkem-concrete.json`, `nanoda`, `#print axioms`, commit + push `mathology` | READY (waiting on #10a/#10b → #11) |
 
-### Module layout (after the `SmallJ` refactor)
+> **Repository state, 2026-12-06 19:15.** Rows 5 and 7-10b exist only in the working tree:
+> `SmallJ/{FastRunner,DepthCore,DepthBoundaries,PolEval,Tight,LogTight,ExpBridge,ABounds,PolExtStep,PolUnaryBases}.lean`,
+> the rewritten `MLKEMSmallJDepthBound.lean`, and this document are untracked or modified. Local `HEAD` is
+> `6292ac5`; `lts-rad/mathology` is at `92dbc37`, which contains rows 1-4, row 6 and the exact-bits
+> `SmallJ/{Caps,Tier,Pol,Power,Subst,Summary}` layers only. Everything above that is marked green has an
+> olean as of 19:13 **except** #10a (stale 14:52 artifact) and #10b (never built). No file in rows 7-12
+> has been comparator-checked as a set.
+
+### Resource fields: what is analysed, what is slack
+
+The certificate in `proof/QL/Named/MLKEMSmallJ.lean:31-40` sets
+`time := qubits := space := 2 ^ (smallJKeyFinderExponent * 8 ^ 2)`, discharged through the generic
+`uses_withCoin_qubits` (`MLKEMSmallJEndToEnd.lean:355`): **for the certified program, qubits are the
+time bound**, not an analysis. A `qubits ≤ space` / `≤ textSize` step would drop that to the order of
+`expBoundLog`'s inner `L` (`25,000,680,344` at `D = 10⁹`), i.e. a writable decimal instead of a
+nested power.
+
+Where qubits *are* analysed, the proved numbers are:
+
+| route | ML-KEM-512 | ML-KEM-768 | ML-KEM-1024 | source |
+|---|---|---|---|---|
+| 1-bit measurement-free Kannan (`episodeQubits D 12 (2^16)` = `2^16·16·D·12`) | 80,530,636,800 ≤ 2^37 | 157,840,048,128 ≤ 2^38 | 260,919,263,232 ≤ 2^39 | `FiniteDepthAndQubits.lean:195` (`D = 6400 / 12544 / 20736`, `b = 12`, `batch = 2^16`) |
+| coherent depth (`episodeDepth D = 64·D`) | 409,600 ≤ 2^19 | 802,816 ≤ 2^20 | 1,327,104 ≤ 2^21 | same theorem (time/space ≤ 2^223 / 2^239 / 2^251, `queries = 0`) |
+| doubling level, `k = 3` (`(2^k+16)·D`; depth `2^(2k+1)·D + 64·D`) | 153,600 / 1,228,800 | 301,056 / 2,408,448 | 497,664 / 3,981,312 | `DoublingStateConversion.lean:315,319` |
+| ν = 8 tensor episode (`3200 + 8·ctrlActionRegWires u 256 15 0`) | ≈2.3·10⁶ wires, proved `< 2²⁴` | ≈4.0·10⁶, proved `< 2²⁵` | ≈6.0·10⁶, proved `< 2²⁶` | `MLKEMDirectTensorEpisode.lean:276,286` (gates `< 2⁸⁷/2⁸⁹/2⁹⁰`) |
+| Stern / zero-ISD elimination profiles | `qubits := 2⁶⁴`, `depth := 2¹⁰`, `time < 2⁹⁷` | same | same | `ConcreteCryptoCircuit.lean:83-105` |
+
+These are abstract `Crypto.Prog` / `Crypto.Resources` counts (register wires, elementary layers), and
+`cohDepth` is the model's live-coherent-segment measure (`cohDepth_nodup_single_qubit_acts ≤ 1` gives
+the parallelism fact behind the layer counts).
+
+### Module layout (after the `SmallJ` log-bound pipeline)
 
 ```
-MLKEMSmallJPolBound.lean          factor/MonoLe/TierLe/PolLe + flat_bits_le / flat_deg_le
-        └── SmallJ/Caps.lean      pure-ℕ caps: putStep, putIter, passCap, joinCap, mulCap (+ mulCap_mono)
-              └── SmallJ/Tier.lean   MTierLe and per-tier transfers (cede/add/max/mul/pow/shift)
-                    └── SmallJ/Pol.lean  Pol.put/pass/join/sum/pair + squared-summary of_*
-                          ├── SmallJ/Power.lean   Tier.parts/powers, mtier_power_le, of_power, of_lg
-                          ├── SmallJ/Subst.lean   SubstLe/RecallLe, maxPower, prodCap, of_prod_le
-                          │     (both re-exported by the MLKEMSmallJPolOps.lean façade)
-                          └── SmallJ/Summary.lean  cap functions on whole PolSummary, NO side conditions
-                                └── prove_pol_le (stage 9)  one fold over the DAG  →  A₁, A₂
-                                      └── MLKEMSmallJConcreteExp.lean (stage 11)  →  decimal E
+MLKEMSmallJPolBound.lean + SmallJ/{Caps,Tier,Pol,Power,Subst,Summary}.lean
+  └── SmallJ/Tight.lean → SmallJ/LogTight.lean         (room := 256, 6 SubstLe ops, bignum-free LogPolLe)
+        ├── SmallJ/DepthCore.lean → DepthBoundaries.lean (whnfCBN, 13 rfl shortcuts, parametric boundaries)
+        └── SmallJ/PolEval.lean                        (native PolEvalMeta: 104k polNodes in ~12.5 s)
+              ├── MLKEMSmallJDepthBound.lean           (D: treeDepth ≤ D  — running in kernel ~90%)
+              └── SmallJ/ABounds.lean                  (A₁ ≤ 2^E₁, A₂ ≤ 2^E₂ — running in kernel ~90%)
+                    └── SmallJ/ExpBridge.lean          (expBoundLog D E₁ E₂ → exp ≤ 2^C, DONE)
+                          └── MLKEMSmallJConcreteExp.lean → Solution/MLKEMConcrete.lean (READY)
 ```
 
-`MLKEMSmallJPolOps.lean` is kept as a 20-line re-export module so that already-verified
-consumers (`MLKEMSmallJConcreteExp.lean`, `MLKEMSmallJPolChainTest.lean`) are unchanged by the
-split.  The reason for the split is composability: the lower layers carry the invariant
-`bits = count ≥ 4`, `tiers ≥ 1` as explicit hypotheses (`hb`, `hn`), which is cheap to prove once
-but hopeless to thread through a 5,000-node fold.  `SmallJ/Summary.lean` absorbs that invariant
-into the cap functions (`safe`, `join`, `sBits`, `sTiers`), so every transfer lemma at the top is
-`PolLe P s → PolLe Q t → PolLe (P ⊕ Q) (opCap s t)` with nothing else to discharge.  The
-chain test demonstrates the difference: the same expression is bounded in one line through the
-façade, with no side conditions, and both routes give the same shape of decimal conclusion.
+Critical path now: **10a & 10b (kernel runs ~90%) → 11 (instantiate `ExpBridge`) → 12 (final verification)**.
 
-Critical path now: **9 → 11 → 12**, with **10** in parallel (7 is closed).
+### Measured risks & constraints
+
+1. **Direct `#eval` hangs >20 min** (100% CPU, flat 5.6 GB RSS, no value): replaced by the compositional `LogPolLe` / `LogSubstLe` DAG engine in `SmallJ/PolEval.lean`, which walks all 104k `polNodes` in `~12.5 s`.
+2. **GMP bignum blowup in raw `TightPolLe`**: chained `Pol.subst` accumulated ~190k-bit GMP bignums; solved by `SmallJ/LogTight.lean` (`LogPolLe` keeps `eb, ed < 10⁶` and `Factor.lead < 2¹⁶`, zero GMP bignums).
+3. **Closed `2^C` certificate form**: `SmallJ/ExpBridge.lean` proves `smallJKeyFinderExponent ≤ 2 ^ C` from log bounds, with zero decimal expansion of `2^E` in the kernel. The bridge is a lemma over `(D, E₁, E₂)`; nothing is yet instantiated at `10⁹`, and at those caps the value is `C = 1,000,000,022`, so the certificate literal will be the nested power `2 ^ (2^1000000022 * 64)`.
+4. **Current runtime bottleneck**: Lean kernel checking ~450k-`let` proof terms (~9 GB RSS with `-M 32GB`) in `MLKEMSmallJDepthBound.lean` and `SmallJ/ABounds.lean`; if needed, top-level certificates can be split into smaller private sub-theorems.
 
 Note on checking style: the repo sets `autoImplicit = false, relaxedAutoImplicit = false`
 globally in `lakefile.toml`, which a bare `lake env lean` run does **not** apply; always

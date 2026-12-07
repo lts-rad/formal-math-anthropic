@@ -117,7 +117,7 @@
       <text x="500" y="70" fill="#1E293B" font-size="11.5">• Note: single Kannan L_K (J=1) only has scalar R-automorphisms {±X^a·I};</text>
       <text x="500" y="85" fill="#1E293B" font-size="11.5">  non-scalar secret separation requires P01's J-copy / filtration lattice.</text>
       <text x="500" y="100" fill="#1E293B" font-size="11.5">• Prove single-copy ≤ 1/2 overlap on secret-separating lattice state</text>
-      <text x="500" y="115" fill="#1E293B" font-size="11.5">  `smallJKeyFinderExponent` route ACTIVE: caps done, (D, A₁, A₂) open.</text>
+      <text x="500" y="115" fill="#1E293B" font-size="11.5">  `smallJKeyFinder`: `PolEval`/`ExpBridge` ✓; `(D, E₁, E₂)` runs pending.</text>
     </g>
 
     <!-- Arrow 2a -> 2b -->
@@ -271,28 +271,28 @@
 
   <!-- FINAL ASSEMBLY / OUTPUT BOX -->
   <g transform="translate(56, 1404)" filter="url(#shadow)">
-    <rect width="1008" height="148" rx="10" fill="#0F172A"/>
-    <text x="24" y="30" fill="#FFFFFF" font-size="15.5" font-weight="700">
-      FINAL ASSEMBLY &amp; OUTPUT:  ML-KEM Secret Key s ∈ R_q^d  (P[out = key.s] ≥ 2/3 on ≥ 15/16 of uniform MLKEMLike.KeyCoins)
+    <rect width="1008" height="156" rx="10" fill="#0F172A"/>
+    <text x="24" y="30" fill="#FFFFFF" font-size="14.2" font-weight="700">
+      FINAL ASSEMBLY &amp; OUTPUT:  ML-KEM Secret Key s ∈ R_q^d  (P[out = key.s] ≥ 2/3 on ≥ 15/16 of MLKEMLike.KeyCoins)
     </text>
-    <rect x="888" y="13" width="100" height="22" rx="11" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/>
-    <text x="938" y="28" text-anchor="middle" fill="#991B1B" font-size="11" font-weight="700">NOT DONE ✗</text>
+    <rect x="876" y="13" width="114" height="22" rx="11" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+    <text x="933" y="28" text-anchor="middle" fill="#92400E" font-size="11" font-weight="700">IN PROGRESS ◐</text>
 
     <!-- Left: Currently Verified -->
-    <rect x="20" y="46" width="474" height="106" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
-    <text x="32" y="65" fill="#86EFAC" font-size="11.5" font-weight="700">PROVED ✓ — NAMED PROGRAM, LINEAR REDUCTION, SMALLJ CAP LIB</text>
-    <text x="32" y="83" fill="#E2E8F0" font-size="11.5">• `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` (symbolic exp).</text>
-    <text x="32" y="99" fill="#E2E8F0" font-size="11.5">• `MLKEMTextSizeBound` + `MLKEMSmallJBound`: linear reduction to `(D, A₁, A₂)`.</text>
-    <text x="32" y="115" fill="#E2E8F0" font-size="11.5">• `SmallJ`: Caps → Tier → Pol → Power → Subst + `Summary` cap functions.</text>
-    <text x="32" y="130" fill="#E2E8F0" font-size="11.5">• `Pol.power`/`Pol.lg` bounded; chain test gives a `decide`-d 104-digit decimal.</text>
+    <rect x="20" y="46" width="474" height="100" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <text x="32" y="64" fill="#86EFAC" font-size="11.5" font-weight="700">PROVED ✓ — BIGNUM-FREE LOG ENGINE, POLEVAL &amp; EXPBRIDGE</text>
+    <text x="32" y="81" fill="#E2E8F0" font-size="11.5">• `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` (symbolic exp).</text>
+    <text x="32" y="97" fill="#E2E8F0" font-size="11.5">• `SmallJ/{Tight,LogTight}`: 6 `SubstLe` combinators + bignum-free `LogPolLe`.</text>
+    <text x="32" y="113" fill="#E2E8F0" font-size="11.5">• `SmallJ/{DepthCore,DepthBoundaries,PolEval}`: 104k `polNodes` in ~12.5 s.</text>
+    <text x="32" y="129" fill="#E2E8F0" font-size="11.5">• `SmallJ/ExpBridge`: the bridge LEMMA (0 sorry, std axioms, `lake build` green).</text>
 
     <!-- Right: Remaining Final Goal -->
-    <rect x="514" y="46" width="474" height="106" rx="6" fill="#2A1215" stroke="#991B1B" stroke-width="1"/>
-    <text x="526" y="65" fill="#FCA5A5" font-size="11.5" font-weight="700">NOT DONE ✗ — CONCRETE DECIMAL `Uses` LITERALS</text>
-    <text x="526" y="83" fill="#FEE2E2" font-size="11.5">• `prove_pol_le`: fold the `a.1`/`a.2` DAG through Summary caps; `subst` open.</text>
-    <text x="526" y="99" fill="#FEE2E2" font-size="11.5">• Discharge `treeDepth ≤ D` (peel + closed-arith grammar done; walk open)</text>
-    <text x="526" y="115" fill="#FEE2E2" font-size="11.5">• Per-coordinate `MonoVecLe` tightening is parked: scalar caps already suffice.</text>
-    <text x="526" y="130" fill="#FEE2E2" font-size="11.5">• Then `exponent ≤ C` ⇒ decimal `Uses` literals in `MLKEMConcrete.lean`.</text>
+    <rect x="514" y="46" width="474" height="100" rx="6" fill="#2A1215" stroke="#991B1B" stroke-width="1"/>
+    <text x="526" y="64" fill="#FDE68A" font-size="11.5" font-weight="700">IN PROGRESS ◐ — KERNEL RUNS (~90%) &amp; 2^C `Uses` LITERALS</text>
+    <text x="526" y="81" fill="#FEE2E2" font-size="11.5">• `MLKEMSmallJDepthBound`: `treeDepth ≤ D` running in kernel (-M 32GB, ~90%).</text>
+    <text x="526" y="97" fill="#FEE2E2" font-size="11.5">• `SmallJ/ABounds`: `A₁ ≤ 2^E₁, A₂ ≤ 2^E₂` running in kernel (-M 32GB, ~90%).</text>
+    <text x="526" y="113" fill="#FEE2E2" font-size="11.5">• At the 10⁹ caps `expBoundLog` gives `C = 1,000,000,022` (target, not measured).</text>
+    <text x="526" y="129" fill="#FEE2E2" font-size="11.5">• So `Uses` gets the nested power `2 ^ (2^C · 64)`; then `comparator` + `nanoda`.</text>
   </g>
 
   <!-- Footer Parameter Table -->
