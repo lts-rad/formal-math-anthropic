@@ -117,7 +117,7 @@
       <text x="500" y="70" fill="#1E293B" font-size="11.5">• Note: single Kannan L_K (J=1) only has scalar R-automorphisms {±X^a·I};</text>
       <text x="500" y="85" fill="#1E293B" font-size="11.5">  non-scalar secret separation requires P01's J-copy / filtration lattice.</text>
       <text x="500" y="100" fill="#1E293B" font-size="11.5">• Prove single-copy ≤ 1/2 overlap on secret-separating lattice state</text>
-      <text x="500" y="115" fill="#1E293B" font-size="11.5">  (or bound `smallJKeyFinderExponent` in P01's J=5/5/11 program).</text>
+      <text x="500" y="115" fill="#1E293B" font-size="11.5">  `smallJKeyFinderExponent` route ACTIVE: caps done, (D, A₁, A₂) open.</text>
     </g>
 
     <!-- Arrow 2a -> 2b -->
@@ -279,18 +279,20 @@
     <text x="938" y="28" text-anchor="middle" fill="#991B1B" font-size="11" font-weight="700">NOT DONE ✗</text>
 
     <!-- Left: Currently Verified -->
-    <rect x="20" y="46" width="474" height="86" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
-    <text x="32" y="65" fill="#86EFAC" font-size="11.5" font-weight="700">PROVED ✓ — CLOSED PROGRAM, LINEAR REDUCTION &amp; POL BOUND LIB</text>
+    <rect x="20" y="46" width="474" height="106" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <text x="32" y="65" fill="#86EFAC" font-size="11.5" font-weight="700">PROVED ✓ — NAMED PROGRAM, LINEAR REDUCTION, SMALLJ CAP LIB</text>
     <text x="32" y="83" fill="#E2E8F0" font-size="11.5">• `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` (symbolic exp).</text>
     <text x="32" y="99" fill="#E2E8F0" font-size="11.5">• `MLKEMTextSizeBound` + `MLKEMSmallJBound`: linear reduction to `(D, A₁, A₂)`.</text>
-    <text x="32" y="115" fill="#E2E8F0" font-size="11.5">• `PolFuel` / `PolLemmas` / `DAGEval` / `PolBound` built (0 sorry; 512/768/1024 gated).</text>
+    <text x="32" y="115" fill="#E2E8F0" font-size="11.5">• `SmallJ`: Caps → Tier → Pol → Power → Subst + `Summary` cap functions.</text>
+    <text x="32" y="130" fill="#E2E8F0" font-size="11.5">• `Pol.power`/`Pol.lg` bounded; chain test gives a `decide`-d 104-digit decimal.</text>
 
     <!-- Right: Remaining Final Goal -->
-    <rect x="514" y="46" width="474" height="86" rx="6" fill="#2A1215" stroke="#991B1B" stroke-width="1"/>
+    <rect x="514" y="46" width="474" height="106" rx="6" fill="#2A1215" stroke="#991B1B" stroke-width="1"/>
     <text x="526" y="65" fill="#FCA5A5" font-size="11.5" font-weight="700">NOT DONE ✗ — CONCRETE DECIMAL `Uses` LITERALS</text>
-    <text x="526" y="83" fill="#FEE2E2" font-size="11.5">• Finish per-coordinate `MonoSummary` op lemmas + `L4.2.2`/`Enc` DAG proofs.</text>
-    <text x="526" y="99" fill="#FEE2E2" font-size="11.5">• Discharge `treeDepth ≤ D`, `a.1 ≤ A₁`, `a.2 ≤ A₂` → `smallJKeyFinderExponent ≤ C`.</text>
-    <text x="526" y="115" fill="#FEE2E2" font-size="11.5">• Wire concrete decimal `Uses` literals into `Solution/MLKEMConcrete.lean` &amp; verify.</text>
+    <text x="526" y="83" fill="#FEE2E2" font-size="11.5">• `prove_pol_le`: fold the `a.1`/`a.2` DAG through Summary caps; `subst` open.</text>
+    <text x="526" y="99" fill="#FEE2E2" font-size="11.5">• Discharge `treeDepth ≤ D` (peel + closed-arith grammar done; walk open)</text>
+    <text x="526" y="115" fill="#FEE2E2" font-size="11.5">• Per-coordinate `MonoVecLe` tightening is parked: scalar caps already suffice.</text>
+    <text x="526" y="130" fill="#FEE2E2" font-size="11.5">• Then `exponent ≤ C` ⇒ decimal `Uses` literals in `MLKEMConcrete.lean`.</text>
   </g>
 
   <!-- Footer Parameter Table -->
