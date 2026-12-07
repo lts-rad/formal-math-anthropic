@@ -1,6 +1,6 @@
 import html
 
-W, H = 1240, 1600
+W, H = 1240, 1710
 
 DONE = dict(fill="#DCFCE7", stroke="#16A34A", label="DONE")
 PROG = dict(fill="#FEF3C7", stroke="#D97706", label="IN PROGRESS")
@@ -26,7 +26,7 @@ box("goal", LX, 96, 1160, 92, GATE,
      "   ∧ SolvesAllInstancesButFraction (fraction := 2 ^ (-(256 : ℝ) / 2 ^ 6))"],
     "proved with SYMBOLIC literals; decimal literals OPEN")
 
-box("sol", LX, 214, LW, 74, DONE,
+box("sol", LX, 214, LW, 82, DONE,
     "Solution/MLKEMConcrete.lean  (+ Challenge, comparator-mlkem-concrete.json, nanoda)",
     ["smallJKeyFinder_uses_and_solves  →  3 parameter sets,",
      "T = Q = S = 2 ^ (smallJKeyFinderExponent * 8 ^ 2), queries := 0",
@@ -46,12 +46,10 @@ box("gate", RX, 314, RW, 96, GATE,
 
 box("d", LX, 314, LW, 96, PROG,
     "D = treeDepth (hosted smallJKeyFinderData.1.code)   — MLKEMSmallJDepthBound.lean",
-    ["MODULE NOW BUILDS (was: did not build): measure, bridge lemmas, prove_tree_depth / _at W.",
-     "The `List.brecOn.go` node was NOT a walker gap — it is the Nat encoder boundary",
-     "(instEncNat = enc n.bits, instEncList = BinaryTree.list (List.map enc l)).",
-     "Bridge: treeDepth t < t.size, leafCount a = (enc a).size, leafCount_le_of_le ⇒ depth ≤ 2W+1.",
-     "Unresolved `ite` guards bounded branch-wise; opaque subtrees become HYPOTHESES, not admits.",
-     "OPEN: encoder widths are Pol-derived ⇒ D is conditional on A₁, A₂; whnf budget to size up."], 78)
+    ["Peels NAMED PROJECTIONS (`getProjectionFnInfo?` + `projectCore?`) before any delta, so",
+     " Source.code / Prod.fst never become a `casesOn` redex; delta is limited to named wrappers.",
+     "Encoder leaves cost the bit width, not the value: treeDepth (enc n) ≤ n.size + 1; evaluation",
+     " is confined to a closed-arith grammar; open widths become shared obligations, never admits."], 82)
 
 box("textsize", LX, 414, LW, 74, DONE,
     "MLKEMTextSizeBound.lean  (feeds D → exponent)",
@@ -69,25 +67,25 @@ box("polbound", LX, 622, LW, 108, DONE,
      "TierLe, PolLe, tier_add_le, PolLe.flat_bits_le, PolLe.flat_deg_le, PolLe.mono_max_left/right"])
 
 box("polops", RX, 622, RW, 108, DONE,
-    "SmallJ/Caps.lean  →  SmallJ/Tier.lean  →  SmallJ/Pol.lean   (refactor of MLKEMSmallJPolOps)",
+    "SmallJ/Caps → Tier → Pol → Power → Subst  (split of MLKEMSmallJPolOps.lean)",
     ["Caps   : putStep M = 3M+3, putIter, passCap, joinCap(0..6), mulCap  (pure ℕ)",
      "Tier   : MTierLe + cede/add/max/mul/pow/shift, mono_products, length_flatMap",
      "Pol    : mpol_put/pass/join/sum/pair, PolLe.of_add/of_max/of_mul/of_pow/of_min/of_one/map/ite",
-     "MLKEMSmallJPolOps.lean is now a 20-line re-export façade (lake build green, 0 sorry)"])
+     "MLKEMSmallJPolOps.lean is a re-export façade over all five layers (lake build green, 0 sorry)"])
 
 box("summary", RX, 746, RW, 96, DONE,
     "SmallJ/Summary.lean  —  side-condition-free PolSummary API   (NEW)",
     ["safe / join / SummaryLE / PolLe.mono_le  (weakening is first-class, decided by 5 Nat.le)",
-     "addCap maxCap mulCapS powCap oneCap iteCap minCap shiftCap : PolSummary → … → PolSummary",
+     "addCap maxCap mulCapS powCap powerCap lgCap oneCap iteCap minCap shiftCap",
      "PolLe.of_add' … of_min' : PolLe P s → PolLe Q t → PolLe (P ⊕ Q) (opCap s t)  — NO hypotheses",
      "the invariant (bits = count ≥ 4, tiers ≥ 1) is carried by the cap functions, not the caller"])
 
 box("missingops", RX, 858, RW, 96, PROG,
-    "Remaining Summary ops: Pol.power, Pol.lg, Pol.subst  (current critical-path gap)",
-    ["needed because the witness Pol is built by PBd.lg / PBd.of_bounds (d.subst σ) / PBd.succ_pow,",
-     "and Tier.power needs Tier.parts (length ≤ |a| ✓, members ⊆ a ∪ {digits, 0} ✓)",
-     "+ Monomial.maximal (= foldr put, length-preserving ✓) + substMon/largest/table/recall",
-     "5611-constant reachability probe of smallJKeyFinderData: QL.Pol.{subst,substMon,recall,power,lg,pow}"], 20)
+    "Remaining 7d ops: Pol.subst (`substMon`, `largest`)   — `power` / `lg` are DONE",
+    ["Power.lean: `Tier.parts`/`Tier.powers` are linear ⇒ ≤ max (w*w) 1 monomials per input, of degree",
+     " ≤ e.lin*d + e.log*(w*max d 1); powerCap/lgCap price at max w 1, so the façade keeps no side cond.",
+     "Subst.lean: SubstLe/RecallLe (what σ and its thunk table supply), maxPower, and prodCap — the",
+     " `mulCapS` iterate with PolLe.of_prod / of_prod_le. OPEN: substMon, largest, then subst itself."], 60)
 
 box("chaintest", RX, 1094, RW, 66, DONE,
     "MLKEMSmallJPolChainTest.lean  (end-to-end chain check)",
@@ -124,9 +122,9 @@ box("concrete", LX, 1186, 1160, 96, TODO,
 box("verify", LX, 1308, 1160, 74, TODO,
     "Final verification + publication",
     ["lake build Solution.MLKEMConcrete; comparator comparator-mlkem-concrete.json; nanoda;",
-     "#print axioms = [propext, Classical.choice, Quot.sound]; commit; push mathology (9f565ac.. unpushed)"], 0)
+     "#print axioms = [propext, Classical.choice, Quot.sound]; commit; push mathology (now at 3d6058d)"], 0)
 
-box("risks", LX, 1408, 1160, 122, RISK,
+box("risks", LX, 1408, 1160, 230, RISK,
     "Measured risks / constraints",
     ["(1) `#eval` of a.1, a.2 and smallJKeyFinderExponent: 100% CPU, flat 5.6 GB RSS, no value after 22–25 min",
     "     → exact-value route is dead; only compositional BOUND proofs are viable.",
@@ -152,7 +150,7 @@ edges = [
     ("textsize", "gate", ""),
     ("polbound", "polops", ""),
     ("polops", "summary", "squared summaries"),
-    ("missingops", "summary", "of_power' / of_lg' / of_subst'"),
+    ("missingops", "summary", "of_power' ✓  of_lg' ✓  of_subst' open"),
     ("summary", "eval", "the only API the fold calls"),
     ("fueldag", "eval", ""),
     ("eval", "a12", "prove a.1 ≤ A₁, a.2 ≤ A₂"),
@@ -177,7 +175,7 @@ out.append(f'<rect x="32" y="24" width="{W-64}" height="56" rx="12" fill="#0F172
 out.append(f'<text x="{W//2}" y="50" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="700">'
            'Concretization data flow: from the verified symbolic certificate to decimal Uses literals</text>')
 out.append(f'<text x="{W//2}" y="70" text-anchor="middle" fill="#94A3B8" font-size="12.5">'
-           'branch mathology • HEAD 4be0ad1 (9f565ac, d0ed4e8, 4be0ad1 unpushed) • every box below is 0 sorry unless noted</text>')
+           'branch mathology • local HEAD e8e8eff, pushed as 3d6058d • every box below is 0 sorry unless noted</text>')
 
 # legend
 leg = [("DONE  (kernel-verified, committed)", DONE), ("IN PROGRESS  (partial %)", PROG),
