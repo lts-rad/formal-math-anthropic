@@ -451,3 +451,40 @@ Inspection of `htable_eq` (`MLKEMDirectKlein56AndLoader.lean:139-143`) and `quan
    (unique-BDD instead of list-decoding at capacity `K = J - 1 = 4`).
 
 Obstacle 2 was previously listed as mechanical; it is not. This is the corrected map.
+
+## Iteration 19: the strongest concrete per-episode bound is elsewhere in the tree
+
+While auditing the six hypotheses of `val_mlkemProdLayerEpisode_ge` I found that the certificate's
+`hcover` is not the best-matched existing recovery statement. `MLKEM512LayerRecovery.lean:421`
+(`val_mlkem512Layer_full_span_ge`, **tracked**) already proves, for the ML-KEM-512 episode,
+
+```
+1 - 1/1024 ≤ Comp.val (sampleBankBlocksStmt m_in ((5*5*128)*28) (5*5*128)
+    mlkem512EpisodeQubits 28 … (compilePlacedEpisode … (mlkem512HighPrecEpisodePlaced j hj
+    angleSLPs angleWires targs hdisj)) …).map (fun res => …)
+```
+
+Its bank arguments `((5*5*128)*28)` samples in `28` blocks are the same numbers this lane's bank uses,
+and the bound is `1 - 2^-10`, not the `1/2 - 2(delta + (r_k b_k) 2^-prec)` of the `ProdLayer` line. Its
+hypotheses are `hser`, `happrox`, `hdisj`, `hnear`, plus raw episode data. Status of each:
+
+| Hypothesis | State |
+|---|---|
+| `hser : unitarySeries (j+1) ≤ K_full` | free at `K_full = ⊤` — proved as `mlkem512_hser_top` (`MLKEMDirectLayerCircuits.lean`, section 12) |
+| `happrox : ApproxHides (mlkemBitVecRep 5 256 15) K_full 0 (embedStateZeroAnc … ψ_core)` | sources exist: `approxHides_gaussBallKet` (`MLKEMDirectGaussHides.lean:255`), `approxHides_gaussBallKet_pow8` (`MLKEMDirectStage2Hides.lean:42`), `approxHides_pow`, or the class-state route `mlkemKannan_unitary_classState_hides` (`MLKEMDirectClassHides.lean:57`) which needs `hstores` (their untracked `MLKEMDoubling4LevelTower.lean:1934`) |
+| `hdisj` | mechanical, and `xorOrth_isXorSubgroup` (`MLKEM512LayerRecovery.lean:458`) covers the matching `hK_cur` side condition |
+| `hnear : ketNorm (idealKleinPrepOp … -ᵥ … ) ≤ 2^(-36)` | **the real obstruction**: `ketNorm_idealKleinPrepOp_kleinAngleSLP_le_2m36` requires `htable_eq`, i.e. the Klein-factorization statement of iteration 18 |
+
+Two mismatches must be bridged before this theorem can feed `hcover`:
+
+1. **Episode variant.** It uses `mlkem512HighPrecEpisodePlaced` with `r_k·b_k = 1280·15` rounds, while
+   this lane's bank compiles `mlkemProdLayerEpisodePlaced` with `1536·15`. Either re-instantiate the
+   bank at the high-prec episode or transfer the bound between variants.
+2. **Success-predicate identification.** Its event is `lowBits (5*5*128) (ctrlActionRegWires 5 256 15 0) w = 0`
+   (the sample lands in the sublattice), whereas `hcover` is about `Stage2FiltrationListHit` / the
+   ternary cover. This is the same `Within`/`Near`-vs-`FindsGenerators` identification gap noted
+   earlier, and it is a proof obligation, not a rewiring.
+
+So the funnel is now explicit: everything in the direct lane reduces to **`hnear`** (Klein-sampler
+correctness via `htable_eq`) plus the two identifications above; `hser`, `hdisj`, `hK_cur` and the
+resource accounting are already available, and `happrox` is available modulo the other lane's `hstores`.

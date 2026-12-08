@@ -1009,4 +1009,29 @@ theorem mlkem512_cube_one_hyp_D0
           (2 ^ (-(256 : ℝ) / 2 ^ 6)) :=
   mlkem512_placedBank_cube_one_hyp_of_coverProb mlkem512EpisodeData0 hcover
 
+/-! ## 12. Where the per-episode bound actually lives
+
+Search this iteration found that the strongest concrete recovery statement in the tree is NOT in the
+`ProdLayer` line used by the certificate above, but in `MLKEM512LayerRecovery.lean:421`
+(`val_mlkem512Layer_full_span_ge`, tracked): for the ML-KEM-512 episode it proves
+
+    1 - 1/1024 ≤ Comp.val (sampleBankBlocksStmt m_in ((5*5*128)*28) (5*5*128)
+      mlkem512EpisodeQubits 28 … (compilePlacedEpisode … (mlkem512HighPrecEpisodePlaced j hj
+      angleSLPs angleWires targs hdisj)) …).map (fun res => …)
+
+i.e. a bound of `1 - 2^-10` rather than the `1/2 - 2(delta + (r_k b_k) 2^-prec)` of
+`val_mlkemProdLayerEpisode_ge`, and its bank arguments `((5*5*128)*28)` samples with `28` blocks are the
+same numbers this file's bank uses. Its hypotheses are `hser`, `happrox`, `hdisj`, `hnear` plus the raw
+episode data, and the first is free:
+-/
+
+/-- The `hser` side condition of `val_mlkem512Layer_full_span_ge` is vacuous at `K_full = ⊤` (the full
+group), which is the instantiation that lets `happrox` be supplied by the Gaussian-ball `ApproxHides`
+lemmas (`MLKEMDirectGaussHides.lean:255`, `MLKEMDirectStage2Hides.lean:42`) instead of the class-state
+route. -/
+theorem mlkem512_hser_top (j : ℕ) :
+    unitarySeries (MLKEMUnitaryRing 5 (2 * 128) 15) (j + 1) ≤
+      (⊤ : Subgroup (MLKEMUnitaryGroup 5 (2 * 128) 15)) := le_top
+
+
 end QL.MLKEMn256
