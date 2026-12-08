@@ -1449,4 +1449,99 @@ theorem mlkem1024_placedBank_uses_only :
   exact ⟨M.code.assemble, M.code.overhead + (Prog.wt 256 + Prog.wt 4) +
     M.cost Arity.empty.withCoin.prices, M.body.ancillas, h⟩
 
+/-! ## 19. Non-degenerate ternary directions: a tracked replacement for `mkStage34TupleWithVecs`
+
+`mlkemFullExtractCubeFn` builds its six-tuple as `mkStage34Tuple d 1 1 K (fun _ => 0) best`
+(`MLKEMDirectStage34Bridge.lean:44-53`), whose sixth component is the constant zero. So even though the
+shipped `K` is `4`, `filtrationVecs mlkem512CubeExtractFn key meas = fun _ => 0` holds by `rfl`
+(`mlkem512CubeVecs_eq_zero`), and `mem_TernaryCube_zeroVecs_iff` collapses `mlkem512CoverPred` to the
+single equation `keySecretWords key = filtrationCentre mlkem512CubeExtractFn key meas`: Babai rounding
+with **no slack**. That is the one shape the scheme's noise is designed to defeat, and it is why the
+shipped `hcover` is stronger than the attack would need. The intended non-degenerate constructor
+(`mkStage34TupleWithVecs`) lives in an untracked, currently non-compiling file, so this section supplies
+a tracked replacement that takes the directions as data and proves the relation between the two forms. -/
+
+/-- A supply of recovered ternary directions: a function of the packed public key and the Stage 2 bank
+measurement returning `K = 4` vectors of `2 * 256` words. In the intended instantiation these are the
+short vectors the filtration produces alongside the Babai target. -/
+def mlkem512CubeDirs : Type :=
+  (Fin (mlkemFullPubKeyWords 2) → Crypto.Word) →
+    (Fin mlkemStage2BankMeasBits → Crypto.Word) → Fin (4 * (2 * 256)) → Crypto.Word
+
+/-- The shipped Stage 3-4 extractor with its direction slot replaced by supplied data. Components 1-5 -
+the GF(2) filtration matrix, the two public matrices, the recovered generators and the Babai target -
+are carried over unchanged. -/
+noncomputable def mlkem512ExtractWithVecs (dirs : mlkem512CubeDirs) :
+    (Fin (mlkemFullPubKeyWords 2) → Crypto.Word) →
+      (Fin mlkemStage2BankMeasBits → Crypto.Word) →
+      (Fin (1 * 1) → Crypto.Word) ×
+      (Fin ((2 * 256) * (2 * 256)) → Crypto.Word) ×
+      (Fin ((2 * 256) * (2 * 256)) → Crypto.Word) ×
+      (Fin (1 * (2 * 256)) → Crypto.Word) ×
+      (Fin (2 * 256) → Crypto.Word) ×
+      (Fin (4 * (2 * 256)) → Crypto.Word) :=
+  fun pk meas =>
+    let r := mlkem512CubeExtractFn pk meas
+    (r.1, r.2.1, r.2.2.1, r.2.2.2.1, r.2.2.2.2.1, dirs pk meas)
+
+/-- **The Babai centre ignores the direction slot.** `filtrationCentre` reads components 1-5 only
+(`MLKEMDirectFiltrationBridge.lean:190-195`, via `filtrationBasis` at `:176-181` and
+`filtrationRes … .2.2.2.2.1`), so enlarging the cube cannot move its centre. This is what makes the
+slack free rather than a re-derivation. -/
+theorem filtrationCentre_mlkem512ExtractWithVecs (dirs : mlkem512CubeDirs)
+    (key : Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329)
+    (meas : Fin mlkemStage2BankMeasBits → Crypto.Word) :
+    filtrationCentre (mlkem512ExtractWithVecs dirs) key meas
+      = filtrationCentre mlkem512CubeExtractFn key meas := by
+  unfold mlkem512ExtractWithVecs
+  rfl
+
+/-- The directions of the modified extractor are exactly the supplied ones. -/
+theorem filtrationVecs_mlkem512ExtractWithVecs (dirs : mlkem512CubeDirs)
+    (key : Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329)
+    (meas : Fin mlkemStage2BankMeasBits → Crypto.Word) :
+    filtrationVecs (mlkem512ExtractWithVecs dirs) key meas = dirs (filtrationPk key) meas := by
+  unfold mlkem512ExtractWithVecs filtrationVecs
+  rfl
+
+/-- The `K`-slack cover predicate: the secret lies in the `3 ^ 4 = 81` member cube spanned by the
+supplied recovered directions about the (unchanged) Babai centre. -/
+def mlkem512CoverPredWithVecs (dirs : mlkem512CubeDirs) :
+    Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329 →
+      (Fin mlkemStage2BankMeasBits → Crypto.Word) → Prop :=
+  fun key meas => keySecretWords key ∈
+    TernaryCube (filtrationCentre (mlkem512ExtractWithVecs dirs) key meas)
+      (filtrationVecs (mlkem512ExtractWithVecs dirs) key meas)
+
+set_option maxHeartbeats 2000000 in
+
+/-- **Slack from an exact centre.** Rewriting only the small side (`keySecretWords key`) keeps the
+heavy concrete term out of elaboration: `rw [he]` turns the membership into `centre ∈ TernaryCube centre
+vecs`, which is `mem_ternaryCube_base`. -/
+theorem mlkem512CoverPredWithVecs_of_centre_eq (dirs : mlkem512CubeDirs)
+    (key : Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329)
+    (meas : Fin mlkemStage2BankMeasBits → Crypto.Word) :
+    keySecretWords key = filtrationCentre (mlkem512ExtractWithVecs dirs) key meas →
+      mlkem512CoverPredWithVecs dirs key meas := fun he =>
+  ternaryCube_eq_mem _ _ _ he
+
+/-- **Slack monotonicity.** The shipped degenerate cover predicate implies the `K`-slack one, for every
+direction supply: hitting the single Babai point also lands in any cube that contains it. The proof is
+term-mode throughout, because rewriting at the concrete membership stalls in `whnf` on the
+`selectFirstCand`/`decide` inside `mlkemFullExtractCubeFn`. -/
+theorem mlkem512CoverPred_le_withVecs (dirs : mlkem512CubeDirs)
+    (key : Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329)
+    (meas : Fin mlkemStage2BankMeasBits → Crypto.Word) :
+    mlkem512CoverPred key meas → mlkem512CoverPredWithVecs dirs key meas := fun h =>
+  mlkem512CoverPredWithVecs_of_centre_eq dirs key meas
+    ((Iff.mp (mlkem512CoverPred_iff_babai_centre key meas) h).trans
+      (filtrationCentre_mlkem512ExtractWithVecs dirs key meas).symm)
+
+-- **Cost of the slack, stated exactly.** At `vecs = 0` the two box checks are theorems about the key
+-- itself (`mlkem512AbsSmall_keySecretWords`, `mlkem512Residual_keySecretWords`), because every ternary
+-- combination equals `keySecretWords key`. With nonzero directions they quantify over the other
+-- `3 ^ K - 1` cube members, so they would have to be discharged about the *supplied directions* instead.
+-- The exchange rate is therefore exact: slack in `hcover` is paid for in smallness of the directions,
+-- which is precisely the statement that recovered doubling-tower vectors are short.
+
 end QL.MLKEMn256

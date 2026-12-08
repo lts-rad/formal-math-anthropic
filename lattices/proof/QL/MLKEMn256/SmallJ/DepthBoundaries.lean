@@ -564,11 +564,13 @@ stack recursion to strictly O(L) = 1 call per layer! -/
 
 theorem LogPolLe.of_ext_low {p : Pol} {ls : LogSummary} (hp : LogPolLe p ls) :
     LogPolLe (p.side Tier.low) (lExtArgCap ls) :=
-  hp.of_side_low.mono (le_max_left _ _) (le_max_left _ _) (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+  hp.of_side_low.mono (le_fastMax_left _ _) (le_fastMax_left _ _) (le_fastMax_left _ _)
+    (le_fastMax_left (lSideCap ls).count (lExtInlCap ls).count) (le_fastMax_left _ _)
 
 theorem LogPolLe.of_ext_high {p : Pol} {ls : LogSummary} (hp : LogPolLe p ls) :
     LogPolLe (p.side Tier.high) (lExtArgCap ls) :=
-  hp.of_side_high.mono (le_max_left _ _) (le_max_left _ _) (le_max_left _ _) (le_max_left _ _) (le_max_left _ _)
+  hp.of_side_high.mono (le_fastMax_left _ _) (le_fastMax_left _ _) (le_fastMax_left _ _)
+    (le_fastMax_left (lSideCap ls).count (lExtInlCap ls).count) (le_fastMax_left _ _)
 
 theorem LogPolLe.of_ext_inl {p : Pol} {ls : LogSummary} (hp : LogPolLe p ls) :
     LogPolLe ((p.side Tier.low).add ((p.side Tier.high).add (Pol.one (Factor.above (1 + 1) 0) [])))
@@ -576,7 +578,8 @@ theorem LogPolLe.of_ext_inl {p : Pol} {ls : LogSummary} (hp : LogPolLe p ls) :
   have h1 : LogPolLe (Pol.one (Factor.above (1 + 1) 0) []) ⟨1, 0, 0, 1, 1⟩ :=
     LogPolLe.of_one (factor_above_lead_lt _ _) (by decide) (by simp) (fun _ h => by cases h)
   exact (hp.of_side_low.of_add (hp.of_side_high.of_add h1)).mono
-    (le_max_right _ _) (le_max_right _ _) (le_max_right _ _) (le_max_right _ _) (le_max_right _ _)
+    (le_fastMax_right _ _) (le_fastMax_right _ _) (le_fastMax_right _ _)
+    (le_fastMax_right (lSideCap ls).count (lExtInlCap ls).count) (le_fastMax_right _ _)
 
 theorem treeDepth_unary_ext_log_le
     (h : Pol → (BinaryTree × Pol) × Pol) (H : LogSummary → ℕ)
@@ -660,5 +663,311 @@ theorem treeDepth_of_bd_three_binary_log_le
   have hpv : treeDepth (QL.Named.Library.Texts.QL.Poly.pol_val.xcore.xdata d).1.1 ≤ B :=
     (treeDepth_pol_val_xcore_log_le d hd).trans (by omega)
   depth_core_param_stop B QL.Named.Library.Texts.QL.Poly.pol_val.xcore.xdata
+
+/-! ## Concrete-Point (`_at`) Unary Stack Step Theorems (zero higher-order WHNF duplication) -/
+
+/-- Raw kernel `.proj` projections (avoiding `@Prod.fst`/`@Prod.snd` height-1 definitions that
+cause Lean's kernel `isDefEq` to unfold high-height `.xdata` terms before unfolding `Prod.fst`!). -/
+elab "proj11 " x:term : term => do
+  let e ← Lean.Elab.Term.elabTerm x none
+  return Lean.Expr.proj ``Prod 0 (Lean.Expr.proj ``Prod 0 e)
+
+elab "proj12 " x:term : term => do
+  let e ← Lean.Elab.Term.elabTerm x none
+  return Lean.Expr.proj ``Prod 1 (Lean.Expr.proj ``Prod 0 e)
+
+elab "proj2 " x:term : term => do
+  let e ← Lean.Elab.Term.elabTerm x none
+  return Lean.Expr.proj ``Prod 1 e
+
+/-- Opaque-head wrapper for `LogPolLe x.1.2 s ∧ LogPolLe x.2 s` so Lean's kernel `isDefEq`
+matches `LogPolPairLe x s` at the head before projecting `x.1.2`/`x.2`, preventing `whnf` from
+unfolding `Ctx.Unary.ext.xdata` on a free variable `q : Pol`. -/
+structure LogPolPairLe (x : (BinaryTree × Pol) × Pol) (s : LogSummary) : Prop where
+  p12 : LogPolLe x.1.2 s
+  p2 : LogPolLe x.2 s
+
+/-- Opaque-head wrapper for `treeDepth x.1.1 ≤ d` so Lean's kernel `isDefEq` matches
+`TreeDepthOf x d` at the head before projecting `x.1.1`. -/
+structure TreeDepthOf (x : (BinaryTree × Pol) × Pol) (d : ℕ) : Prop where
+  le : treeDepth x.1.1 ≤ d
+
+theorem treeDepthOf_unary_of_sz_log_le (d₀ : (BinaryTree × Pol) × Pol) (p : Pol)
+    {d0 : ℕ} {ls : LogSummary} (hd : treeDepth d₀.1.1 ≤ d0) (hp : LogPolLe p ls) :
+    TreeDepthOf (QL.Named.Library.Texts.QL.Ctx.Unary.of_sz.xdata d₀ p) (logUnaryOfSzBound d0 ls) :=
+  ⟨treeDepth_unary_of_sz_log_le d₀ p hd hp⟩
+
+theorem treeDepthOf_unary_dgsPars_log_le (p : Pol) {ls : LogSummary} (hp : LogPolLe p ls) :
+    TreeDepthOf (unary_dgsPars_xdata p) (logUnaryDgsParsBound ls) :=
+  ⟨treeDepth_unary_dgsPars_log_le p hp⟩
+
+theorem treeDepthOf_unary_sub_le (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {D : ℕ}
+    (hd : TreeDepthOf (h p) D) :
+    TreeDepthOf (QL.Named.Library.Texts.QL.Ctx.Unary.sub.xdata h p) D := hd
+
+theorem treeDepth_unary_ext_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls : LogSummary} {dH : ℕ}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap ls) → TreeDepthOf (h q) dH) :
+    treeDepth (QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata h p).1.1 ≤
+      Nat.add (fastMax dH (Nat.add ls.ed 105)) 200 := by
+  rw [fastMax_eq_max]
+  change treeDepth _ ≤ max dH (ls.ed + 105) + 200
+  change treeDepth (PSum.rec (motive := fun _ => (BinaryTree × Pol) × Pol)
+    (fun _ => QL.Named.Library.Poly.QL.Poly.weaken.xdata
+      (h ((p.side Tier.low).add ((p.side Tier.high).add (Pol.one (Factor.above (1 + 1) 0) [])))))
+    (fun _ => QL.Named.Library.Poly.QL.Poly.resize.xdata
+      (QL.Named.Library.Poly.QL.Poly.un_add.xdata
+        (QL.Named.Library.Poly.QL.Poly.weaken.xdata (h (p.side Tier.low)))
+        (QL.Named.Library.Poly.QL.Poly.un_mul.xdata
+          (QL.Named.Library.Poly.QL.Poly.un_pow.xdata
+            (QL.Named.Library.Poly.QL.Poly.resize.xdata
+              (QL.Named.Library.Poly.QL.Poly.un_succ.xdata
+                (QL.Named.Library.Poly.QL.Poly.un_leafCount.xdata
+                  QL.Named.Library.Poly.QL.Poly.var.xdata))
+              (QL.Named.Library.Poly.QL.PBd.add.xdata
+                QL.Named.Library.Poly.QL.PBd.var.xdata
+                (QL.Named.Library.Poly.QL.PBd.const.xdata 2)))
+            (p.top fun x => (x.headD 0).deg))
+          (QL.Named.Library.Poly.QL.Poly.weaken.xdata
+            (QL.Named.Library.Poly.QL.Poly.un_succ.xdata (h (p.side Tier.high))))))
+      _)
+    (if unread : (p.top fun x => (x.headD 0).deg) = 0 then PSum.inl unread else PSum.inr unread)).1.1 ≤ _
+  split
+  · dsimp only
+    have hrec := (hh _ hp.of_ext_inl).le
+    have hw : treeDepth (QL.Named.Library.Poly.QL.Poly.weaken.xdata
+        (h ((p.side Tier.low).add ((p.side Tier.high).add (Pol.one (Factor.above (1 + 1) 0) []))))).1.1 ≤
+        max 7 (max 3 dH + 1) + 1 := by
+      rw [xdata_poly_weaken_eq]
+      exact td_comp td_fst hrec
+    omega
+  · dsimp only
+    have ha : treeDepth (h (p.side Tier.low)).1.1 ≤ dH := (hh _ hp.of_ext_low).le
+    have hb : treeDepth (h (p.side Tier.high)).1.1 ≤ dH := (hh _ hp.of_ext_high).le
+    have hd := (treeDepth_un_pow_xcore_le (p.top fun x => (x.headD 0).deg)).trans
+      (Nat.add_le_add_right hp.top_headD_deg_size_le 104)
+    let B := max dH (ls.ed + 105)
+    exact td_unary_ext_inr (h (p.side Tier.low)) (h (p.side Tier.high))
+      (p.top fun x => (x.headD 0).deg) (B := B) (by omega) (by omega) (by omega)
+
+theorem treeDepthOf_unary_ext_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls : LogSummary} {dH : ℕ}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap ls) → TreeDepthOf (h q) dH) :
+    TreeDepthOf (QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata h p)
+      (Nat.add (fastMax dH (Nat.add ls.ed 105)) 200) :=
+  ⟨treeDepth_unary_ext_at h p hp hh⟩
+
+theorem treeDepth_unary_cons_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls : LogSummary} {dH : ℕ}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap (lConsSelfCap ls)) → TreeDepthOf (h q) dH) :
+    treeDepth (QL.Named.Library.Texts.QL.Ctx.Unary.cons.xdata h p).1.1 ≤
+      Nat.add (fastMax dH (Nat.add (lConsSelfCap ls).ed 105)) 212 := by
+  change treeDepth (BinaryTree.comp
+    QL.Named.Library.Poly.QL.Ctx.cons_le_ext.xdata.1.1
+    (QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata h (p.subst Pol.self)).1.1) ≤ _
+  have hsub : LogPolLe (p.subst Pol.self) (lConsSelfCap ls) :=
+    hp.of_subst (LogSubstLe.of_self ls.width)
+  have hext := treeDepth_unary_ext_at h (p.subst Pol.self) hsub hh
+  have hcomp := td_comp td_cons_le_ext hext
+  rw [fastMax_eq_max] at hcomp ⊢
+  simp only [Nat.add_eq] at hcomp ⊢
+  omega
+
+theorem treeDepthOf_unary_cons_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls : LogSummary} {dH : ℕ}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap (lConsSelfCap ls)) → TreeDepthOf (h q) dH) :
+    TreeDepthOf (QL.Named.Library.Texts.QL.Ctx.Unary.cons.xdata h p)
+      (Nat.add (fastMax dH (Nat.add (lConsSelfCap ls).ed 105)) 212) :=
+  ⟨treeDepth_unary_cons_at h p hp hh⟩
+
+theorem treeDepthOf_unary_polyU_le_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (c : (BinaryTree × Pol) × (ℕ → Pol × Pol))
+    (p : Pol) {ls : LogSummary} {Dc dH : ℕ}
+    (hc : treeDepth c.1.1 ≤ Dc) (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q ls → TreeDepthOf (h q) dH) :
+    TreeDepthOf (QL.Named.Library.Poly.QL.PolyU.le.xdata (h p) c)
+      (Nat.add (fastMax 7 (Nat.add (fastMax Dc dH) 1)) 1) := by
+  refine ⟨?_⟩
+  rw [fastMax_eq_max, fastMax_eq_max]
+  exact td_comp hc (hh p hp).le
+
+theorem treeDepthOf_of_bd_three_binary_log_le
+    (hx hy hz : (BinaryTree × Pol) × Pol) (d : Pol)
+    {Dx Dy Dz : ℕ} {ls : LogSummary}
+    (hhx : treeDepth hx.1.1 ≤ Dx) (hhy : treeDepth hy.1.1 ≤ Dy) (hhz : treeDepth hz.1.1 ≤ Dz)
+    (hd : LogPolLe d ls) :
+    TreeDepthOf (let r := QL.Named.Library.Texts.QL.Ctx.Three.binary.xdata hx hy hz d
+                 QL.Named.Library.Poly.QL.PolyU.of_bd.xdata r.1 r.2)
+      (logUnaryThreeBinaryBound Dx Dy Dz ls) :=
+  ⟨treeDepth_of_bd_three_binary_log_le hx hy hz d hhx hhy hhz hd⟩
+
+/-! ## Zero-Unfolding Equality Transport Lemmas (Preventing `keep` Height-1 Inversion) -/
+
+theorem keep_eq.{u} {α : Type u} (a : α) : QL.Named.keep a = a := rfl
+theorem memo_eq.{u} {β : Type u} (n : Lean.Name) (ks : List QL.Named.Any) (v : Unit → β) :
+    QL.Named.memo n ks v = v () := rfl
+theorem remember_eq {α β : Type} (f : α → β) :
+    QL.Named.remember f = (f, ()) := rfl
+theorem prod_fst_eq.{u, v} {α : Type u} {β : Type v} (p : α × β) : Prod.fst p = p.1 := rfl
+theorem prod_snd_eq.{u, v} {α : Type u} {β : Type v} (p : α × β) : Prod.snd p = p.2 := rfl
+theorem eq_of_rfl.{u} {α : Sort u} {a b : α} (h : a = b) : a = b := h
+
+theorem logPolPair_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol} {ls sOut : LogSummary}
+    (heq : h₁ = h₂) (hh : ∀ q, LogPolLe q ls → LogPolPairLe (h₂ q) sOut) :
+    ∀ q, LogPolLe q ls → LogPolPairLe (h₁ q) sOut :=
+  heq ▸ hh
+
+theorem treeDepthOf_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol} {ls : LogSummary} {dOut : ℕ}
+    (heq : h₁ = h₂) (hh : ∀ q, LogPolLe q ls → TreeDepthOf (h₂ q) dOut) :
+    ∀ q, LogPolLe q ls → TreeDepthOf (h₁ q) dOut :=
+  heq ▸ hh
+
+theorem logPolPair_of_eq {x y : (BinaryTree × Pol) × Pol} {s : LogSummary}
+    (heq : x = y) (h : LogPolPairLe y s) : LogPolPairLe x s :=
+  heq ▸ h
+
+theorem logPol_of_eq {p q : Pol} {s : LogSummary}
+    (heq : p = q) (h : LogPolLe q s) : LogPolLe p s :=
+  heq ▸ h
+
+theorem logSubst_of_eq {σ τ : ℕ → Pol × Pol} {w : ℕ} {s : LogSummary}
+    (heq : σ = τ) (h : LogSubstLe τ w s) : LogSubstLe σ w s :=
+  heq ▸ h
+
+theorem logSubst_forall_of_eq {σ τ : ℕ → Pol × Pol} {sFn : ℕ → LogSummary}
+    (heq : σ = τ) (h : ∀ w, LogSubstLe τ w (sFn w)) : ∀ w, LogSubstLe σ w (sFn w) :=
+  heq ▸ h
+
+theorem nat_le_pow_of_eq {a b e : ℕ}
+    (heq : a = b) (h : b ≤ 2 ^ e) : a ≤ 2 ^ e :=
+  heq ▸ h
+
+theorem thunk_get_mk_eq.{u} {α : Type u} (f : Unit → α) : Thunk.get (Thunk.mk f) = f () := rfl
+theorem thunk_get_pure_eq.{u} {α : Type u} (a : α) : Thunk.get (Thunk.pure a) = a := rfl
+
+theorem LogPolPairLe.p12_proj (x : (BinaryTree × Pol) × Pol) {s : LogSummary}
+    (h : LogPolPairLe x s) : LogPolLe (proj12 x) s := h.p12
+
+theorem LogPolPairLe.p2_proj (x : (BinaryTree × Pol) × Pol) {s : LogSummary}
+    (h : LogPolPairLe x s) : LogPolLe (proj2 x) s := h.p2
+
+theorem td_proj11_of_fst11 (x : (BinaryTree × Pol) × Pol) {d : ℕ}
+    (h : treeDepth x.1.1 ≤ d) : treeDepth (proj11 x) ≤ d := h
+
+theorem td_fst11_of_proj11 (x : (BinaryTree × Pol) × Pol) {d : ℕ}
+    (h : treeDepth (proj11 x) ≤ d) : treeDepth x.1.1 ≤ d := h
+
+theorem td_fst11_of_proj11_ctx (x : (BinaryTree × Pol) × (ℕ → Pol × Pol)) {d : ℕ}
+    (h : treeDepth (proj11 x) ≤ d) : treeDepth x.1.1 ≤ d := h
+
+theorem treeDepth_of_pair_eq {x y : (BinaryTree × Pol) × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth (proj11 y) ≤ d) : treeDepth (proj11 x) ≤ d :=
+  heq ▸ h
+
+theorem treeDepth_of_fst11_eq {x y : (BinaryTree × Pol) × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth y.1.1 ≤ d) : treeDepth x.1.1 ≤ d :=
+  heq ▸ h
+
+elab "proj1_p " x:term : term => do
+  let e ← Lean.Elab.Term.elabTerm x none
+  return Lean.Expr.proj ``Prod 0 e
+
+elab "proj2_p " x:term : term => do
+  let e ← Lean.Elab.Term.elabTerm x none
+  return Lean.Expr.proj ``Prod 1 e
+
+theorem prod_rec_eq.{w, u, v} {α : Type u} {β : Type v} {γ : Sort w}
+    (f : α → β → γ) (p : α × β) :
+    Prod.rec (motive := fun _ => γ) f p = f (proj1_p p) (proj2_p p) := by cases p; rfl
+
+theorem prod_casesOn_eq.{w, u, v} {α : Type u} {β : Type v} {γ : Sort w}
+    (p : α × β) (f : α → β → γ) :
+    Prod.casesOn (motive := fun _ => γ) p f = f (proj1_p p) (proj2_p p) := by cases p; rfl
+
+theorem td_proj1_fst_of_fst11 (x : (BinaryTree × Pol) × Pol) {d : ℕ}
+    (h : treeDepth x.1.1 ≤ d) : treeDepth (proj1_p x.1) ≤ d := h
+
+theorem td_fst_proj1_of_fst11 (x : (BinaryTree × Pol) × Pol) {d : ℕ}
+    (h : treeDepth x.1.1 ≤ d) : treeDepth (proj1_p x).1 ≤ d := h
+
+theorem treeDepth_of_proj1_fst_eq {x y : (BinaryTree × Pol) × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth (proj1_p y.1) ≤ d) : treeDepth (proj1_p x.1) ≤ d :=
+  heq ▸ h
+
+theorem treeDepth_of_fst_proj1_eq {x y : (BinaryTree × Pol) × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth (proj1_p y).1 ≤ d) : treeDepth (proj1_p x).1 ≤ d :=
+  heq ▸ h
+
+theorem treeDepth_of_proj1_eq {x y : BinaryTree × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth (proj1_p y) ≤ d) : treeDepth (proj1_p x) ≤ d :=
+  heq ▸ h
+
+theorem treeDepth_of_fst_eq {x y : BinaryTree × Pol} {d : ℕ}
+    (heq : x = y) (h : treeDepth y.1 ≤ d) : treeDepth x.1 ≤ d :=
+  heq ▸ h
+
+theorem logPol_of_proj2_eq {x y : BinaryTree × Pol} {s : LogSummary}
+    (heq : x = y) (h : LogPolLe (proj2_p y) s) : LogPolLe (proj2_p x) s :=
+  heq ▸ h
+
+/-! ## Raw-`.proj` 1-Line `rfl` Shortcuts for the 13 Hot `.xdata` Combinators -/
+
+theorem xdata_computes_cons_proj (a b : BinaryTree × Pol) :
+    (proj1_p (QL.Named.Library.Poly.QL.Computes.cons.xdata a b)) =
+      BinaryTree.pair (proj1_p a) (proj1_p b) := rfl
+
+theorem xdata_computes_le_proj (a : BinaryTree × Pol)
+    (f : (BinaryTree × Pol) × (ℕ → Pol × Pol)) :
+    (proj1_p (QL.Named.Library.Poly.QL.Computes.le.xdata a f)) =
+      BinaryTree.comp (proj11 f) (proj1_p a) := rfl
+
+theorem xdata_computes_beside_proj (a : BinaryTree × Pol) :
+    (proj1_p (QL.Named.Library.Poly.QL.Computes.beside.xdata a)) =
+      BinaryTree.comp BinaryTree.fst (proj1_p a) := rfl
+
+theorem xdata_computes_weaken_proj (a : BinaryTree × Pol) :
+    (proj1_p (QL.Named.Library.Poly.QL.Computes.weaken.xdata a)) =
+      BinaryTree.comp BinaryTree.fst (proj1_p a) := rfl
+
+theorem xdata_polyT_le_proj (a : (BinaryTree × Pol) × Pol)
+    (f : (BinaryTree × Pol) × (ℕ → Pol × Pol)) :
+    (proj11 (QL.Named.Library.Poly.QL.PolyT.le.xdata a f)) =
+      BinaryTree.comp (proj11 f) (proj11 a) := rfl
+
+theorem xdata_poly_le_proj (a : (BinaryTree × Pol) × Pol)
+    (f : (BinaryTree × Pol) × (ℕ → Pol × Pol)) :
+    (proj11 (QL.Named.Library.Poly.QL.Poly.le.xdata a f)) =
+      BinaryTree.comp (proj11 f) (proj11 a) := rfl
+
+theorem xdata_ctx_le_toOver_proj (f : (BinaryTree × Pol) × (ℕ → Pol × Pol))
+    (a : BinaryTree × Pol) (p : Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.Ctx.Le.toOver.xdata f a p)) = (proj1_p a) := rfl
+
+theorem xdata_ctx_le_give_proj (f : (BinaryTree × Pol) × (ℕ → Pol × Pol))
+    (a : (BinaryTree × Pol) × Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.Ctx.Le.give.xdata f a)) =
+      BinaryTree.pair (proj11 f) (proj11 a) := rfl
+
+theorem xdata_stk_intro_proj {c : BinaryTree} (p₀ p₁ p₂ p₃ : Pol) :
+    (proj11 (@QL.Named.Library.Poly.QL.Stk.intro.xdata c p₀ p₁ p₂ p₃)) = c := rfl
+
+theorem xdata_polyT_cons_proj (a b : (BinaryTree × Pol) × Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.PolyT.cons.xdata a b)) =
+      BinaryTree.pair (proj11 a) (proj11 b) := rfl
+
+theorem xdata_poly_resize_proj (a : (BinaryTree × Pol) × Pol) (p : Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.Poly.resize.xdata a p)) = (proj11 a) := rfl
+
+theorem xdata_poly_mk_proj (a b : (BinaryTree × Pol) × Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.Poly.mk.xdata a b)) =
+      BinaryTree.pair (proj11 a) (proj11 b) := rfl
+
+theorem xdata_poly_weaken_proj (a : (BinaryTree × Pol) × Pol) :
+    (proj11 (QL.Named.Library.Poly.QL.Poly.weaken.xdata a)) =
+      BinaryTree.comp BinaryTree.fst (proj11 a) := rfl
 
 end QL.MLKEMn256

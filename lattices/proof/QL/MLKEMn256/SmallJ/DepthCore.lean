@@ -47,6 +47,12 @@ theorem td_ofUnary (n : ℕ) : treeDepth (BinaryTree.ofUnary n) ≤ n := by
 theorem td_mono {a : BinaryTree} {d₁ d₂ : ℕ} (h1 : treeDepth a ≤ d₁) (h12 : d₁ ≤ d₂) :
     treeDepth a ≤ d₂ := le_trans h1 h12
 
+theorem td_of_eq {x y : BinaryTree} {d : ℕ} (heq : x = y) (h : treeDepth y ≤ d) :
+    treeDepth x ≤ d := heq ▸ h
+
+theorem td_of_eq_p {x y : BinaryTree} {B d : ℕ} (heq : x = y) (h : treeDepth y ≤ B + d) :
+    treeDepth x ≤ B + d := heq ▸ h
+
 theorem td_cons {a b : BinaryTree} {da db : ℕ}
     (ha : treeDepth a ≤ da) (hb : treeDepth b ≤ db) :
     treeDepth (a ⫶ b) ≤ max da db + 1 := by
@@ -870,6 +876,201 @@ def wrapLiveBindingsWithStats (entries : Array LetEntry) (body : Expr) : Expr ×
 def wrapLiveBindings (entries : Array LetEntry) (body : Expr) : Expr :=
   (wrapLiveBindingsWithStats entries body).1
 
+private def isProofBindingName (nm : Name) : Bool :=
+  let s := nm.toString
+  s.startsWith "_hd_" || s.startsWith "_hp_" || s.startsWith "_hq_" ||
+  s.startsWith "_hs_" || s.startsWith "_hn_" || s.startsWith "_hu_" ||
+  s.startsWith "_hdu_" || s.startsWith "_heq_" || s.startsWith "_hdef_"
+
+private partial def collectFVarsArray (out : Array FVarId) (e : Expr) : Array FVarId :=
+  if !e.hasFVar then out
+  else match e with
+  | .fvar fid => out.push fid
+  | .app f a => collectFVarsArray (collectFVarsArray out f) a
+  | .lam _ d b _ => collectFVarsArray (collectFVarsArray out d) b
+  | .forallE _ d b _ => collectFVarsArray (collectFVarsArray out d) b
+  | .letE _ t v b _ => collectFVarsArray (collectFVarsArray (collectFVarsArray out t) v) b
+  | .mdata _ b => collectFVarsArray out b
+  | .proj _ _ b => collectFVarsArray out b
+  | _ => out
+
+/-- Wrap the exact transitive live cone of `rootVal` inside `kept`, replacing any `FVarId`
+present in `constMap` by its already-kernel-checked top-level auxiliary theorem constant. -/
+private def wrapCone (kept : Array LetEntry) (fvarToIdx : Std.HashMap FVarId Nat)
+    (rootVal : Expr) (constMap : Std.HashMap FVarId Expr) : Expr × Nat × Nat := Id.run do
+  let mut refCount : Std.HashMap FVarId Nat := countFVars {} false rootVal
+  let mut visited : Std.HashSet Nat := {}
+  let mut idxs : Array Nat := #[]
+  let mut stack : Array Nat := #[]
+  for fid in collectFVarsArray #[] rootVal do
+    if !constMap.contains fid then
+      if let some idx := fvarToIdx[fid]? then
+        if !visited.contains idx then
+          visited := visited.insert idx
+          stack := stack.push idx
+  while !stack.isEmpty do
+    let idx := stack.back!
+    stack := stack.pop
+    idxs := idxs.push idx
+    let b := kept[idx]!
+    refCount := countFVars (countFVars refCount false b.type) false b.val
+    for fid in collectFVarsArray (collectFVarsArray #[] b.type) b.val do
+      if !constMap.contains fid then
+        if let some depIdx := fvarToIdx[fid]? then
+          if !visited.contains depIdx then
+            visited := visited.insert depIdx
+            stack := stack.push depIdx
+  let sorted := idxs.qsort (· < ·)
+  let liveCount := sorted.size
+  let mut inlineMap : Std.HashMap FVarId (Expr × Nat × Nat) := {}
+  for (fid, cExpr) in constMap.toList do
+    inlineMap := inlineMap.insert fid (cExpr, 0, 1)
+  let mut emitted : Array LetEntry := #[]
+  for idx in sorted do
+    let b := kept[idx]!
+    let (ty', _, _) := substInlined inlineMap b.type
+    let (val', dv, nv) := substInlined inlineMap b.val
+    if refCount.getD b.fvar 0 == 1 && dv < 12 && nv <= 128 then
+      inlineMap := inlineMap.insert b.fvar (val', dv + 1, nv)
+    else
+      emitted := emitted.push { b with type := ty', val := val' }
+  let (body', _, _) := substInlined inlineMap rootVal
+  let k := emitted.size
+  let mut idxOf : Std.HashMap FVarId Nat := {}
+  for j in [:k] do
+    idxOf := idxOf.insert emitted[j]!.fvar j
+  let mut acc := abstractFVars idxOf k body'
+  for revIdx in [:k] do
+    let j := k - 1 - revIdx
+    let b := emitted[j]!
+    let ty'' := abstractFVars idxOf j b.type
+    let val'' := abstractFVars idxOf j b.val
+    acc := mkLet b.name ty'' val'' acc
+  return (acc, liveCount, k)
+
+/-- Fast bounded BFS returning `(totalInCone, newUncovered, visitedIdxs, gen')` for `rootExpr`,
+stopping at `constMap` or as soon as `totalInCone >= limit`. Uses an O(1) generation-stamped
+`Array UInt32` (`gen`) instead of allocating a `Std.HashSet` on every probe (~30x faster!). -/
+private def coneStatsFast (kept : Array LetEntry) (fvarToIdx : Std.HashMap FVarId Nat)
+    (rootExpr : Expr) (constMap : Std.HashMap FVarId Expr) (covered : Array Bool)
+    (gen : Array UInt32) (curGen : UInt32) (limit : Nat) :
+    Nat × Nat × Array Nat × Array UInt32 := Id.run do
+  let mut gen := gen
+  let mut idxs : Array Nat := #[]
+  let mut stack : Array Nat := #[]
+  let mut newCnt : Nat := 0
+  for fid in collectFVarsArray #[] rootExpr do
+    if !constMap.contains fid then
+      if let some idx := fvarToIdx[fid]? then
+        if gen[idx]! != curGen then
+          gen := gen.set! idx curGen
+          idxs := idxs.push idx
+          if !covered[idx]! then newCnt := newCnt + 1
+          stack := stack.push idx
+  while !stack.isEmpty do
+    if idxs.size >= limit then return (idxs.size, newCnt, idxs, gen)
+    let idx := stack.back!
+    stack := stack.pop
+    let b := kept[idx]!
+    for fid in collectFVarsArray (collectFVarsArray #[] b.type) b.val do
+      if !constMap.contains fid then
+        if let some depIdx := fvarToIdx[fid]? then
+          if gen[depIdx]! != curGen then
+            gen := gen.set! depIdx curGen
+            idxs := idxs.push depIdx
+            if !covered[depIdx]! then newCnt := newCnt + 1
+            stack := stack.push depIdx
+  return (idxs.size, newCnt, idxs, gen)
+
+/-- O(N) closed-theorem chunking wrapper: scans live entries in topological order with a
+`covered`-set + stride guard (at most `m / skipStep` BFS probes total, < 5s) and extracts
+closed `Prop` cones that cover `≥ minNewLive` brand-new entries (with `emit ≤ maxEmit < 2^20`)
+as standalone kernel-checked private `Declaration.thmDecl`s via `Lean.addDecl`. -/
+def wrapLiveBindingsChunked (entries : Array LetEntry) (body : Expr)
+    (minNewLive : Nat := 100000) (maxConeLive : Nat := 2400000) (maxEmit : Nat := 850000) :
+    MetaM (Expr × Nat × Nat × Nat) := do
+  -- Pass 1: global backward liveness from `body`
+  let mut refCount : Std.HashMap FVarId Nat := countFVars {} false body
+  let mut keptRev : Array LetEntry := #[]
+  for i in [:entries.size] do
+    let b := entries[entries.size - 1 - i]!
+    if refCount.getD b.fvar 0 > 0 then
+      keptRev := keptRev.push b
+      refCount := countFVars (countFVars refCount false b.type) false b.val
+  let m := keptRev.size
+  let mut kept : Array LetEntry := Array.mkEmpty m
+  let mut fvarToIdx : Std.HashMap FVarId Nat := {}
+  for j in [:m] do
+    let b := keptRev[m - 1 - j]!
+    kept := kept.push b
+    fvarToIdx := fvarToIdx.insert b.fvar j
+  -- Fast path: if total live entries <= 1.8M, wrap directly in one shot
+  if m <= 1800000 then
+    let (pf, lc, ec) := wrapCone kept fvarToIdx body {}
+    traceLog s!"[chunked] single-shot totalLive={m} emit={ec}"
+    return (pf, lc, ec, 0)
+  -- Pass 2: linear-time bottom-up size estimate `est` (filters out tiny closed leaves in O(1))
+  let mut est : Array Nat := Array.replicate m 0
+  let mut closedCount : Nat := 0
+  for j in [:m] do
+    let b := kept[j]!
+    let mut w : Nat := 1
+    let mut seenDep : Std.HashSet Nat := {}
+    for fid in collectFVarsArray (collectFVarsArray #[] b.type) b.val do
+      if let some depIdx := fvarToIdx[fid]? then
+        if !seenDep.contains depIdx then
+          seenDep := seenDep.insert depIdx
+          w := min 3000000 (w + est[depIdx]!)
+    est := est.set! j w
+    if isProofBindingName b.name && !b.type.hasFVar && !b.type.hasMVar && !b.type.hasLevelParam then
+      closedCount := closedCount + 1
+  traceLog s!"[chunked] totalLive={m} (entries={entries.size}), closedProps={closedCount}"
+  -- Pass 3: stride-bounded covered-set extraction (O(1) generation-stamped BFS!)
+  let mut constMap : Std.HashMap FVarId Expr := {}
+  let mut covered : Array Bool := Array.replicate m false
+  let mut gen : Array UInt32 := Array.replicate m 0
+  let mut curGen : UInt32 := 0
+  let mut nextProbeIdx : Nat := 0
+  let mut chunks : Nat := 0
+  for j in [:m] do
+    if j < nextProbeIdx then continue
+    if est[j]! < minNewLive then continue
+    let b := kept[j]!
+    if !(isProofBindingName b.name && !b.type.hasFVar && !b.type.hasMVar && !b.type.hasLevelParam) then
+      continue
+    curGen := curGen + 1
+    let (totLive, newLive, coneIdxs, gen') := coneStatsFast kept fvarToIdx b.val constMap covered gen curGen (maxConeLive + 1)
+    gen := gen'
+    if totLive > maxConeLive then
+      nextProbeIdx := j + 150000
+      continue
+    if newLive < minNewLive then
+      nextProbeIdx := j + 100000
+      continue
+    let (conePf, coneLive, coneEmit) := wrapCone kept fvarToIdx b.val constMap
+    if coneEmit > maxEmit then
+      nextProbeIdx := j + 50000
+      continue
+    let t0 ← IO.monoMsNow
+    let auxName ← Lean.mkAuxDeclName (kind := `_smallJ_chunk)
+    Lean.addDecl (Declaration.thmDecl {
+      name := auxName
+      levelParams := []
+      type := b.type
+      value := conePf
+    })
+    let t1 ← IO.monoMsNow
+    chunks := chunks + 1
+    traceLog s!"[chunk #{chunks}] {auxName} (idx={j}/{m}) live={coneLive} newLive={newLive} emit={coneEmit} addDecl={t1 - t0}ms"
+    constMap := constMap.insert b.fvar (mkConst auxName)
+    for k in coneIdxs do
+      covered := covered.set! k true
+    covered := covered.set! j true
+    nextProbeIdx := j + 50000
+  let (finalPf, finalLive, finalEmit) := wrapCone kept fvarToIdx body constMap
+  traceLog s!"[chunked] done: chunks={chunks}, finalLive={finalLive}, finalEmit={finalEmit}"
+  return (finalPf, finalLive, finalEmit, chunks)
+
 /-- Combine unary combinator proof for both `.const` and `.param` bounds. -/
 def mkUnaryProof (bVar? : Option Expr) (cConst cParam : Name) (fConst : Nat → Nat)
     (arg : Expr) (b : Bound) (pf : Expr) : Bound × Expr :=
@@ -999,26 +1200,40 @@ def mkNatLeProof (a b : Nat) : Expr :=
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
 
 /-- Core recursive `treeDepth` proof producer. -/
-partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (e : Expr) :
+partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (e : Expr)
+    (expose? : Option (Expr → M (Expr × Option Expr)) := none) :
     M (Bound × Expr) := do
   if let some res := (← get).depthCache[e]? then return res
   -- Check local hypothesis BEFORE unfolding (supports `h : treeDepth d.1.1 ≤ B`!).
   if let some hyp ← findTreeDepthHyp? e then
     modify fun s => { s with depthCache := s.depthCache.insert e hyp }
     return hyp
-  let tv ← whnfCBN extraStop e
+  let (tv, heq?) ← match expose? with
+    | some expose => expose e
+    | none => pure (← whnfCBN extraStop e, none)
+  let wrapEq (res : Bound × Expr) : M (Bound × Expr) := do
+    match heq? with
+    | none =>
+      if tv != e then modify fun s => { s with depthCache := s.depthCache.insert e res }
+      return res
+    | some heq =>
+      let (b, pf) := res
+      let bVar? := (← get).bVar?
+      let pf' := match b, bVar? with
+        | .const d, _ => mkApp5 (mkConst ``td_of_eq) e tv (mkNatLit d) heq pf
+        | .param d, some bVar => mkApp6 (mkConst ``td_of_eq_p) e tv bVar (mkNatLit d) heq pf
+        | .param d, none => mkApp5 (mkConst ``td_of_eq) e tv (mkNatLit d) heq pf
+      emitProof e b pf'
   if tv != e then
     if let some res := (← get).depthCache[tv]? then
-      modify fun s => { s with depthCache := s.depthCache.insert e res }
-      return res
+      return ← wrapEq res
     if let some hyp ← findTreeDepthHyp? tv then
-      modify fun s => { s with depthCache := s.depthCache.insert tv hyp |>.insert e hyp }
-      return hyp
+      modify fun s => { s with depthCache := s.depthCache.insert tv hyp }
+      return ← wrapEq hyp
   -- Custom boundary hook (for `un_const.xcore`, `un_pow.xcore`, `pol_val.xcore`, `Ctx.Unary.*`, etc.)
   if let some (b, pf) ← hook tv then
     let res ← emitProof tv b pf
-    if tv != e then modify fun s => { s with depthCache := s.depthCache.insert e res }
-    return res
+    return ← wrapEq res
   let bVar? := (← get).bVar?
   let fn := tv.getAppFn
   let args := tv.getAppArgs
@@ -1027,7 +1242,8 @@ partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (
       let α ← expandSynth 128 args[0]!
       let a := args[2]!
       if α.isConstOf ``QL.BinaryTree then
-        return ← proveDepthCore extraStop hook a
+        let res ← proveDepthCore extraStop hook a expose?
+        return ← wrapEq res
       else if α.isConstOf ``Unit then
         pure (.const 0, mkApp (mkConst ``td_enc_unit) a)
       else if α.isConstOf ``Bool then
@@ -1132,56 +1348,56 @@ partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (
         else
           throwError "proveDepthCore: non-literal ofUnary: {nExp}"
       | .app (.const ``QL.Machine.hosted _) c =>
-        let (bc, pfc) ← proveDepthCore extraStop hook c
+        let (bc, pfc) ← proveDepthCore extraStop hook c expose?
         match bc with
         | .const dc => pure (.const (max 7 (max 15 dc + 1) + 1), mkApp3 (mkConst ``td_hosted) c (mkNatLit dc) pfc)
         | .param _ => throwError "proveDepthCore: parametric hosted not expected"
       | .app (.const ``QL.BinaryTree.quote _) a =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
         pure (mkUnaryProof bVar? ``td_quote ``td_quote_p (fun d => max 1 d + 1) a ba pfa)
       | .app (.const ``QL.BinaryTree.loop _) a =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
         pure (mkUnaryProof bVar? ``td_loop ``td_loop_p (fun d => max 9 d + 1) a ba pfa)
       | .app (.app (.const ``QL.BinaryTree.cons _) a) b =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
-        let (bb, pfb) ← proveDepthCore extraStop hook b
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
+        let (bb, pfb) ← proveDepthCore extraStop hook b expose?
         pure (mkBinaryProof bVar? ``td_cons ``td_cons_cp ``td_cons_pc ``td_cons_pp
           (fun da db => max da db + 1) a b ba bb pfa pfb)
       | .app (.app (.const ``QL.BinaryTree.pair _) a) b =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
-        let (bb, pfb) ← proveDepthCore extraStop hook b
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
+        let (bb, pfb) ← proveDepthCore extraStop hook b expose?
         pure (mkBinaryProof bVar? ``td_pair ``td_pair_cp ``td_pair_pc ``td_pair_pp
           (fun da db => max 4 (max da db + 1) + 1) a b ba bb pfa pfb)
       | .app (.app (.const ``QL.BinaryTree.comp _) a) b =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
-        let (bb, pfb) ← proveDepthCore extraStop hook b
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
+        let (bb, pfb) ← proveDepthCore extraStop hook b expose?
         pure (mkBinaryProof bVar? ``td_comp ``td_comp_cp ``td_comp_pc ``td_comp_pp
           (fun da db => max 7 (max da db + 1) + 1) a b ba bb pfa pfb)
       | .app (.app (.const ``QL.BinaryTree.cond _) a) b =>
-        let (ba, pfa) ← proveDepthCore extraStop hook a
-        let (bb, pfb) ← proveDepthCore extraStop hook b
+        let (ba, pfa) ← proveDepthCore extraStop hook a expose?
+        let (bb, pfb) ← proveDepthCore extraStop hook b expose?
         pure (mkBinaryProof bVar? ``td_cond ``td_cond_cp ``td_cond_pc ``td_cond_pp
           (fun da db => max 8 (max da db + 1) + 1) a b ba bb pfa pfb)
       | .app (.app (.const ``QL.BinaryTree.before _) z) c =>
-        let (bz, pfz) ← proveDepthCore extraStop hook z
-        let (bc, pfc) ← proveDepthCore extraStop hook c
+        let (bz, pfz) ← proveDepthCore extraStop hook z expose?
+        let (bc, pfc) ← proveDepthCore extraStop hook c expose?
         pure (mkBinaryProof bVar? ``td_before ``td_before_cp ``td_before_pc ``td_before_pp
           (fun dz dc => max 7 (max (max 4 (max 3 (max 7 (max 4 dz + 1) + 1) + 1) + 1) dc + 1) + 1)
           z c bz bc pfz pfc)
       | .app (.app (.const ``QL.BinaryTree.feed _) k) d =>
-        let (bk, pfk) ← proveDepthCore extraStop hook k
-        let (bd, pfd) ← proveDepthCore extraStop hook d
+        let (bk, pfk) ← proveDepthCore extraStop hook k expose?
+        let (bd, pfd) ← proveDepthCore extraStop hook d expose?
         pure (mkBinaryProof bVar? ``td_feed ``td_feed_cp ``td_feed_pc ``td_feed_pp
           (fun dk dd => max 7 (max (max 4 (max (max 1 dk + 1) 1 + 1) + 1) dd + 1) + 1)
           k d bk bd pfk pfd)
       | .app (.app (.const ``QL.BinaryTree.seq _) c) d =>
-        let (bc, pfc) ← proveDepthCore extraStop hook c
-        let (bd, pfd) ← proveDepthCore extraStop hook d
+        let (bc, pfc) ← proveDepthCore extraStop hook c expose?
+        let (bd, pfd) ← proveDepthCore extraStop hook d expose?
         pure (mkBinaryProof bVar? ``td_seq ``td_seq_cp ``td_seq_pc ``td_seq_pp
           (fun dc dd => max (max dc dd) 12 + 8) c d bc bd pfc pfd)
       | .app (.app (.const ``QL.Tape.entering _) I) c =>
-        let (bI, pfI) ← proveDepthCore extraStop hook I
-        let (bc, pfc) ← proveDepthCore extraStop hook c
+        let (bI, pfI) ← proveDepthCore extraStop hook I expose?
+        let (bc, pfc) ← proveDepthCore extraStop hook c expose?
         pure (mkBinaryProof bVar? ``td_entering ``td_entering_cp ``td_entering_pc ``td_entering_pp
           (fun dI dc => max (max dI dc) 20 + 14) I c bI bc pfI pfc)
       | _ =>
@@ -1190,8 +1406,8 @@ partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (
           let decInst := args[2]!
           let tBr := args[3]!
           let eBr := args[4]!
-          let (bt, pft) ← proveDepthCore extraStop hook tBr
-          let (be, pfe) ← proveDepthCore extraStop hook eBr
+          let (bt, pft) ← proveDepthCore extraStop hook tBr expose?
+          let (be, pfe) ← proveDepthCore extraStop hook eBr expose?
           match bt, be, bVar? with
           | .const dt, .const de, _ =>
             pure (.const (max dt de),
@@ -1259,8 +1475,7 @@ partial def proveDepthCore (extraStop : Name → Bool) (hook : BoundaryHook M) (
           else
             throwError "proveDepthCore: unhandled BinaryTree node: {tv}"
   let res ← emitProof tv b pf
-  if tv != e then modify fun s => { s with depthCache := s.depthCache.insert e res }
-  return res
+  return ← wrapEq res
 
 end DepthCoreMeta
 

@@ -24,9 +24,9 @@
 | **Stage 2→3 (c)** | 14-layer congruence tower lift (`mod 2² → 2¹⁵`) | `MLKEMDirectTowerLiftProc.lean`, `MLKEMDirectSkewUnpackProc.lean` | **Proved** |
 | **Stage 3** | Orthogonal lattice splitting (`Pair.splitProj`), `mlkemFullExtractStmt` & candidate extraction | `MLKEMDirectSplitProjDen.lean`, `MLKEMDirectSplitProjBridge.lean`, `MLKEMDirectExtractFull.lean`, `MLKEMDirectExtractDen.lean`, `MLKEMDirectStage3Correct.lean`, `MLKEMDirectUniqueCheck.lean` | **In progress** — *Proved*: `den_splitByStepProc`, `den_splitProjLoopProc`, multi-step `QL.Pair.splitProj` bridge, `mlkemFullExtractStmt`, existential-free `den_mlkemFullExtractStmt`, `stage34DecodableTuple_of_mlkemFullExtractFn`, and `UniqueAt`/`UniqueAtBall512` word-level uniqueness bridge (`MLKEMDirectUniqueCheck`). *Not done*: add `|s'| ≤ η₁ ∧ |e'| ≤ η₁` box check to candidate selection (discharging `hunique` directly from `MLKEMDirectGoodKeys`) and discharge `hproj` from Stage 2 banks |
 | **Stage 4** | Classical small-`J` filtration decode, Gram-Schmidt, Babai rounding, `3^K` enumeration, joint good-key fraction over uniform `Minimal.MLKEMLike.KeyCoins` | `MLKEMDirectFiltration.lean`, `MLKEMDirectStage34Bridge.lean`, `MLKEMDirectFullSolverMain.lean`, `MLKEM3329SmallJ.lean`, `MLKEMDirectGoodKeys.lean` | **Proved** (`mlkem{512,768,1024}_forAllButFraction_decodable_and_unique` on `≥ 15/16` of uniform `MLKEMLike.KeyCoins`) |
-| **Exponent Reduction & Bridge** | Eliminate `ShareCommon`/`HashMap` (`treeDepth` bound on `textSize`), reduce `smallJKeyFinderExponent` linearly to `(D, A₁, A₂)`, and bridge log bounds `(D, E₁, E₂)` directly to `smallJKeyFinderExponent ≤ 2 ^ C` via `expBoundLog` without materializing `2^E` | `MLKEMTextSizeBound.lean`, `MLKEMSmallJBound.lean`, `SmallJ/ExpBridge.lean` | **Proved** (0 `sorry`, `lake build` green, standard axioms only; `ExpBridge` is the bridge *lemma* over `(D, E₁, E₂)` — its instantiation at `10⁹` is #11 and is pending #10a/#10b) |
-| **Bignum-Free DAG Bounder & Depth Engine** | Per-tier `Monomial.room := 256` length caps, all 6 compositional `SubstLe` combinators, bignum-free `LogPolLe`/`LogSubstLe` (`Factor.lead < 2^16`), call-by-need `whnfCBN` + 13 `rfl` `.xdata` shortcuts + log-scale depth boundary theorems, and native-compiled `PolEvalMeta` (`prove_smallJ_depth`, `prove_smallJ_nat_pow_pair`) | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean`, `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean`, `SmallJ/PolEval.lean` (+ `SmallJ/Caps..Summary`) | **Proved** (0 `sorry`, `lake build` green); single-pass `prove_smallJ_nat_pow_pair` walks all 104k `polNodes` in ~`12.5 s` with zero GMP bignums |
-| **Final Assembly** | Kernel-verified closed-power `2 ^ (2^C · 64)` `Uses` literals in `Minimal.MLKEMLike.keyRecovery` for ML-KEM-512 / 768 / 1024 | `MLKEMSmallJDepthBound.lean`, `SmallJ/ABounds.lean`, `MLKEMSmallJConcreteExp.lean`, `Solution/MLKEMConcrete.lean` | **In progress (~90%)** — *Proved*: `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` with symbolic `#named` exponent; full `LogTight`/`DepthCore`/`DepthBoundaries`/`PolEval`/`ExpBridge` stack builds with 0 `sorry`. *Running in Lean kernel (`-M 32GB`, ~90%)*: `MLKEMSmallJDepthBound.lean` (`treeDepth ≤ D`) and `SmallJ/ABounds.lean` (`A₁ ≤ 2^E₁, A₂ ≤ 2^E₂`). *Ready for instantiation*: plug `(D, E₁, E₂)` into `MLKEMSmallJConcreteExp.lean` (`ExpBridge`) → `2^C` `Uses` literals → `comparator` + `nanoda` |
+| **Exponent Reduction & Bridge** | Eliminate `ShareCommon`/`HashMap` (`treeDepth` bound on `textSize`), reduce `smallJKeyFinderExponent` linearly to `(D, A₁, A₂)`, and bridge log bounds `(D, E₁, E₂)` directly to `smallJKeyFinderExponent ≤ 2 ^ C` via `expBoundLog` without materializing `2^E` | `MLKEMTextSizeBound.lean`, `MLKEMSmallJBound.lean`, `SmallJ/ExpBridge.lean` | **Proved** (0 `sorry`, `lake build` green, standard axioms only; instantiated in `MLKEMSmallJConcreteExp.lean` at `(D = 110722284408244, E₁ = 114183642914334, E₂ = 114183642914070) → C = 114183642914343`) |
+| **Bignum-Free DAG Bounder & Depth Engine** | Per-tier `Monomial.room := 256` length caps, all 6 compositional `SubstLe` combinators, bignum-free `LogPolLe`/`LogSubstLe` (`Factor.lead < 2^16`), call-by-need `whnfCBN` + `whnfWithEqCore` + exact-exponent `_to` lemmas (zero kernel `Nat.pow` reduction), chunked/depth-only `let` wrappers (`DepthCore`, `ABoundsRunner`) | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean`, `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean`, `SmallJ/PolEval.lean`, `SmallJ/FastRunner.lean`, `SmallJ/ABoundsRunner.lean` (+ `SmallJ/Caps..Summary`, `CapBounds`, `PolExtStep`, `PolUnaryBases`) | **Proved** (0 `sorry`, `lake build` green, standard axioms only) |
+| **Final Assembly** | Kernel-verified closed-power `2 ^ (2 ^ 114183642914349)` `Uses` literals in `Minimal.MLKEMLike.keyRecovery` for ML-KEM-512 / 768 / 1024 | `MLKEMSmallJDepthBound.lean`, `SmallJ/ABounds.lean`, `MLKEMSmallJConcreteExp.lean`, `Solution/MLKEMConcrete.lean` | **Proved in Lean 4.34.1 kernel** — *Verified*: `MLKEMSmallJDepthBound` (`D = 110722284408244`), `SmallJ/ABounds` (`E₁ = 114183642914334`, `E₂ = 114183642914070`), `MLKEMSmallJConcreteExp` (`smallJKeyFinderExponent ≤ 2 ^ 114183642914343`, `T = Q = S = 2 ^ (2 ^ 114183642914349)`, `queries := 0`, `depth := ⊤`), and `Solution/MLKEMConcrete` (`lake build` exit 0, `autoImplicit=false`, `#print axioms` strictly `[propext, Classical.choice, Quot.sound]`, zero `sorry`/`admit`/`native_decide`). *External verifier note*: `lean4export` succeeds (`7.1 GB`, `18.7 GB` peak RSS), but `nanoda_bin` rejects `bvar ≥ 65,536` (`u16` limit in `nanoda/src/expr.rs:48`) and in-memory `comparator` exceeds 32 GB on the `7.1 GB` export |
 
 ## Concretization roadmap (data flow + status)
 ### Verified end-to-end bounding chain (`MLKEMSmallJPolChainTest.lean`)
@@ -74,11 +74,10 @@ without ever materializing `2 ^ E` in decimal); the `Uses` fields then lift mono
 | 7 | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean` | supersedes old `Pol.subst (60%)`: per-tier `Monomial.room := 256` length caps, `O(1)` `tSubstMonCap`, all 6 compositional `SubstLe` combinators, and bignum-free `LogPolLe`/`LogSubstLe` tracking `(eb, width, ed, count, tiers)` + `Factor.lead < 2^16` | DONE (0 sorry, `lake build` green) |
 | 8 | `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean` | call-by-need `whnfCBN`, 13 `rfl` hot-`.xdata` shortcuts, single-pass `O(N)` `wrapLiveBindings`, `td_enc_finset_fin_of_size`, and log-scale parametric boundary theorems (`un_const`, `un_pow`, `pol_val`, `Ctx.Unary.{of_sz,ext,cons,sub}`, `unary_dgsPars`, `Ctx.Three.binary`) | DONE (0 sorry, `lake build` green) |
 | 9 | `SmallJ/PolEval.lean` + `SmallJ/FastRunner.lean` (+ `PolExtStep.lean`, `PolUnaryBases.lean`) | supersedes old `prove_pol_le (0%)`: native-compiled `PolEvalMeta`, and `FastRunner`'s O(L) compositional tactics `prove_smallJ_depth_fast` / `prove_smallJ_nat_pow_pair_fast`, the ones #10a/#10b now call (`FastRunner` walks the spine with zero oracle decisions; handles `Const.Ca ≤ 2^880`, `2^b`, `Prod.rec`, `Thunk.get`, `un_const`, `Ctx.Unary.ext`) | DONE (0 sorry, olean built 19:13) |
-| 10a | `MLKEMSmallJDepthBound.lean` | `treeDepth (hosted smallJKeyFinderData.1.code) ≤ 10⁹` via `prove_smallJ_depth_fast` | **RUNNING, NOT ACCEPTED** — relaunched 19:13, 100 % CPU, 9.26 GB RSS at 1:55; the module's newest olean is the 14:52 artifact of the *old* engine, so no kernel has accepted this statement yet. Earlier attempts left 127 MB crash-sampler traces at 17:47 |
-| 10b | `SmallJ/ABounds.lean` | `smallJKeyFinderData.1.a.1 ≤ 2^10⁹ ∧ …a.2 ≤ 2^10⁹` (plus the two projections) via `prove_smallJ_nat_pow_pair_fast` | **NOT BUILT** — the module has never produced an olean; `10⁹` is a round target, not a measurement (see #11b) |
-| 11 | `MLKEMSmallJConcreteExp.lean` | instantiate `ExpBridge.smallJKeyFinderExponent_le_two_pow_of_log_bounds_le` at concrete `(D, E₁, E₂)` → `smallJKeyFinderExponent ≤ 2 ^ C`, lift `Uses`/`Solves` in `Solution/MLKEMConcrete.lean` | READY FOR INSTANTIATION |
-| 11b | what #11 will actually produce, and the tightening follow-up | at the current caps `C = expBoundLog 10⁹ 10⁹ 10⁹ = 1,000,000,022`, so the certificate is the **nested** closed power `time := 2 ^ (2^1000000022 * 64)` — expanding it would need ~3·10⁸ decimal digits, which is why the literal stays closed. Since `C = max(E₁,E₂) + 22` once `E₁,E₂ ≳ 2²⁰`, and `D = 10⁹` enters only as `(25·D).size = 35` bits, the follow-up is to re-instantiate #10b at the `E` the engine itself reports (the earlier exact-bits trace `/tmp/pol_progress.txt` 16:31 peaked at `maxW = 496`, `maxBitsSz = 192,618` digits, `substs = 45,834`, `unk = 2,398`) rather than to change any cap lemma | OPEN (after #10a/#10b) |
-| 12 | final verification + publication | `lake build Solution.MLKEMConcrete`, `comparator comparator-mlkem-concrete.json`, `nanoda`, `#print axioms`, commit + push `mathology` | READY (waiting on #10a/#10b → #11) |
+| 10a | `MLKEMSmallJDepthBound.lean` | `treeDepth (hosted smallJKeyFinderData.1.code) ≤ 110722284408244` via `prove_smallJ_depth_fast` (`3` chunks + `852,069`-`let` final proof via `Lean.addDecl`) | **DONE** — Lean 4.34.1 kernel-verified (`lake build QL.MLKEMn256.MLKEMSmallJDepthBound` exit 0, `1.8 GB` `.olean`, 0 `sorry`) |
+| 10b | `SmallJ/ABounds.lean` + `SmallJ/ABoundsRunner.lean` | `smallJKeyFinderData.1.a.1 ≤ 2 ^ 114183642914334 ∧ …a.2 ≤ 2 ^ 114183642914070` via single-shot depth-only inlining (`maxDv = 64`, `890,897` `let`s, `Lean.addDecl`) | **DONE** — Lean 4.34.1 kernel-verified (`lake build QL.MLKEMn256.SmallJ.ABounds` exit 0, `1.5 GB` `.olean`, 0 `sorry`) |
+| 11 | `MLKEMSmallJConcreteExp.lean` + `Solution/MLKEMConcrete.lean` | `smallJKeyFinderExponent_le_concrete : smallJKeyFinderExponent ≤ 2 ^ 114183642914343` and `smallJKeyFinder_uses_and_solves_concrete` (`time = qubits = space = 2 ^ (2 ^ 114183642914349)`, `queries := 0`, `depth := ⊤`) wired into `Solution/MLKEMConcrete.lean` | **DONE** — `lake build Solution.MLKEMConcrete` exit 0 (`autoImplicit=false`, 0 warnings in `MLKEMSmallJConcreteExp`/`Solution.MLKEMConcrete`), `#print axioms` = `[propext, Classical.choice, Quot.sound]` |
+| 12 | external verification (`lean4export` / `comparator` / `nanoda`) | `lean4export` on `Solution.MLKEMConcrete` succeeds (`7.1 GB`, `133,993,106` lines, `18.72 GB` peak RSS under 30 GB cap). However, `nanoda_bin` has a hard `u16` (`65,535`) de Bruijn index limit (`nanoda/src/expr.rs:48`) and fails on `bvar 66634`, and in-memory `comparator` exceeds 32 GB RAM on the `7.1 GB` export. | **LEAN-KERNEL VERIFIED; BLOCKED IN `nanoda` (`u16` bvar limit) & `comparator` (>32 GB on `7.1 GB` export)** |
 
 > **Repository state, 2026-12-06 19:15.** Rows 5 and 7-10b exist only in the working tree:
 > `SmallJ/{FastRunner,DepthCore,DepthBoundaries,PolEval,Tight,LogTight,ExpBridge,ABounds,PolExtStep,PolUnaryBases}.lean`,
@@ -357,8 +356,8 @@ the six-tuple function type, `MLKEMDirectFiltrationBridge.lean:137`). This file'
    `queries := 0` plus the fraction bound, and `Solution/MLKEMConcrete.lean` already satisfies it
    unconditionally (`708ec90`, comparator + nanoda verified) via `smallJKeyFinder`. So "below
    `2^256`" is a self-imposed strengthening, and reaching it in wired form requires the single
-   hypothesis above to be discharged - i.e. a search-MLWE-512 break for this circuit family, which is
-   a research result rather than a formalization task.
+   hypothesis above to be discharged. `hcover` plus the theorem's conclusion is exactly the attack property
+   for this circuit family, so the two requirements are not separable.
 
 ## Iteration 16: the bundle is a closed named object
 
@@ -697,3 +696,134 @@ Three honest limitations on the 768/1024 half:
 3. **Different episode variant.** These use the `HighPrec` (`< 2^84`) constructor, which takes no
    `I_bv`/`Ms`/`Madjs`, so the 768/1024 chains are parallel to - not instances of - the 512 `ProdLayer`
    lane, and their cover/hit predicates have not been re-derived.
+
+## Iteration 27: 768/1024 parked; what `htable_eq` really needs
+
+Prioritization decision: the ML-KEM-768 and ML-KEM-1024 numeral certifications and end-to-end analogues are
+**parked**. All three NIST sets now have unconditional `Prog.Uses` resource certificates, but only 512 has an
+`< 2^256` numeral and only 512 has an end-to-end statement; there is no value in extending the family until the
+512 hypothesis is discharged, because a conditional certificate multiplied by three is still conditional.
+
+### Reading of `htable_eq` after checking the definitions
+
+`condProb0 p k x = if prefixMass p k x = 0 then 1 else prefixBitMass p k x false / prefixMass p k x`
+(`MLKEMDirectGroverRudolph.lean:92`) and `idealAngleRad p k x = arccos (sqrt (condProb0 p k x))` (`:109`), so
+the angle depends on `x` **only through the first `k` bits of `x`, as a string** - verified numerically on a
+3-bit model: for a point-mass or mixed `p`, distinct length-`k` prefixes give distinct quantized angles.
+
+`htable_eq` (`MLKEMDirectKlein56AndLoader.lean:139-143`) requires that
+`w ↦ quantAngleNat 56 p round.val (readTargs targs w)` be recoverable from
+`concatCenterPrefix (linearCenterVal (terms round) w) (readInWires (prefixW round) w)`, i.e. from
+`7 + m round ≤ 21` bits under the section 8 wire budget, while `round.val` ranges over `Fin (1536·15)`. Two
+ways this can hold:
+
+* **`prefixW round` enumerates the previous targets.** Then `m round ≥ round.val` is needed, which contradicts
+  `m ≤ 14`, so this option is unavailable in the current layout; it would require a wider ancilla table.
+* **`p` is Klein/discrete-Gaussian structured**, so that the conditional angle is a function of the accumulated
+  7-bit center rather than the prefix string. Then `terms round` must be exactly the Klein coefficient vectors of
+  the recovered basis.
+
+The loader theorem leaves `p` free (`p : BitVec (r*15) → ℝ`, `0 ≤ p`, `∑ p = 1`), so it can neither prove nor
+refute `htable_eq`: a caller must exhibit `p` and `terms` together and prove the factorization. **This corrects
+iteration 18**, which listed "tower recovery" and "Klein correctness" as independent obligations: under the second
+option they are sequential - the Klein coefficients are computed from the recovered basis, so obligation 2 cannot
+be discharged before obligation 1 produces that basis.
+
+### Newly noticed wiring gap
+
+`ketNorm_idealKleinPrepOp_kleinAngleSLP_le_2m36` (the only producer of `hnear`) has **no callers anywhere** in
+`proof/QL/MLKEMn256/`, and `htable_eq` appears only as a demanded hypothesis plus my own notes. So even if
+`htable_eq` were proved tomorrow, the edge `hnear → val_mlkemProdLayerEpisode_ge → per-episode bound → hcover`
+is not yet written down as a theorem. That edge is mechanical, is in this lane, and is the next thing to build:
+stating it would turn "one hypothesis" into "one hypothesis plus an explicit derivation", and would expose whether
+`hhides`/`happrox` at a *usable* `K_full` (see iteration 21's degeneracy result) is the true blocker.
+
+## Goal restated: "unconditional, cost below 2^256" - what that requires
+
+With the goal written as an UNCONDITIONAL ML-KEM key recovery below `2^256`, the tree's status is:
+
+| Half | Status |
+|---|---|
+| Resources: `∃ program T, T < 2^256 ∧ Prog.Uses program (keyRecovery …).ar.withCoin … {time := T, space := T, depth := mlkemPubKeyBitLen 2 + 2^76, queries := 0}` | **proved, unconditional** (`mlkem512_cube_resource_below_2pow256`) |
+| Correctness: the same program satisfies `SolvesAllInstancesButFraction …` | **one hypothesis** (`hcover`), and it is the entire difficulty |
+
+`hcover` says a public-key-only procedure recovers the ML-KEM-512 secret with probability `>= 2/3` for every
+decodable, uniquely-decodable key. It is not established in the tree. Establishing it requires, in addition to
+the wiring:
+
+1. a `Delta : Sieve.Representation` and subgroup `K` instantiation, with `hhides`/`happrox` at a **usable**
+   `K_full` (iteration 21 proved `K_full = ⊤` degenerates via `xorOrth_univ_eq_zero`), and the
+   span-to-secret identification, for which no lemma exists in the tree (iteration 23);
+2. a Klein-coefficient supplier: `terms` is a binder in **every** declaration that uses it
+   (`MLKEMDirectKlein56AndLoader.lean:66,125`, `MLKEMDirectKleinCenterSem.lean:254,266,434`,
+   `MLKEMDirectKleinCenterSLP.lean:234,245,276,301`, `MLKEMDirectKleinWired.lean:105`) - nothing in the repo
+   constructs it. Note this is a classical computation, not an obstacle: because the doubling tower's layer
+   subgroups are predetermined by `unitarySeries`, the basis at layer `j` is a function of the PUBLIC matrix
+   `A` alone, so per-layer Klein coefficients are static, key-derived data that can be supplied as an argument,
+   exactly like `I_bv`/`Ms`/`Madjs`. What remains for item 2 is the `htable_eq` factorization, which iteration
+   27 showed holds only for a Gaussian-structured `p` (the loader quantifies `p` freely, so it neither proves nor
+   refutes it);
+3. unique-BDD (or, with non-degenerate `vecs`, list-decoding) success for the recovered basis.
+
+`hcover` is a direct probability statement about the concrete program named by `mlkem512EpisodeData0` and does
+not mention `terms`, so it is the same proposition regardless of which bundle is substituted.
+
+The two halves of the goal exist separately in the tree today: unconditional `Solves` (the small-`J` lane, at
+a cost expression that is not numerically bounded) and unconditional sub-`2^256` resources (this lane, with no
+correctness claim). Obtaining both for one program is the open item; the missing ingredient is the single
+hypothesis `hcover` above.
+
+which iteration 27 found is currently absent (its only producer
+`ketNorm_idealKleinPrepOp_kleinAngleSLP_le_2m36` has no callers).
+
+
+## Iteration 2: two structural constraints on the `terms` constructor (work item (a))
+
+Attempting to define per-layer Klein `terms` from a coefficient table, before writing any of it, exposes two
+constraints that the binder-only presentation hides.
+
+1. **Sparsity is forced.** `linearCenterVal terms v` folds over `(control wire, 7-bit weight)` pairs, so
+   `terms round` is the set of earlier target wires that contribute to round `round`'s center. The loader
+   demands `hterms_len : (terms round).length ≤ 2304 * 7 = 16128`
+   (`MLKEMDirectKlein56AndLoader.lean:126`), but `round` ranges over `Fin (1536·15)`, i.e. up to `23040`
+   earlier rounds. So a constructor that lists *all* previous targets is ill-typed for late rounds: the real
+   `terms` must be the sparse support (nonzero Klein coefficients only), which is what a Gram-Schmidt/adjugate
+   computation would produce anyway. Any `terms` supplier therefore needs the coefficient source plus a
+   sparsity bound as a hypothesis.
+2. **`targs` must be non-ancilla.** The subtype condition on `terms` elements is
+   `t.1 ≠ mlkemAncCtr 5 _ j` for all 8 ancilla wires, and since a `terms` element's wire is `targs i` for some
+   earlier round, supplying `terms` requires a fact of the loader's shape
+   `htarg_not_anc : ∀ round, ¬isAnc (targs round)` (`MLKEMDirectKlein56AndLoader.lean:137`). The closed bundle
+   `mlkem512EpisodeData0` currently places `targs` in the `mlkemAncTbl` ancilla block - fine for the resource
+   certificate, which never inspects it, but it **cannot** be the bundle used for `hcover` via this route. The
+   section 8 layout has to be revised so that target wires sit outside every ancilla block before item (a) can
+   be instantiated.
+
+Neither obstacle is conceptual; both are layout and bookkeeping facts that had to be discovered by trying to
+build the object. The coefficient source itself (Gram-Schmidt/adjugate rows of the public matrix, which the
+doubling tower predetermines per layer through `unitarySeries`) is a classical computation from public data,
+so item (a) remains a construction task rather than a new theorem.
+
+## Iteration 2 (later): the filter's slack restored, in the tracked tree
+
+`mkStage34Tuple` hardcodes its direction slot to `fun _ => 0` (`MLKEMDirectStage34Bridge.lean:52`), which is
+why `hcover` had collapsed to an exact-equality statement. The non-degenerate constructor existed only in the
+untracked, non-compiling `MLKEMTowerBypassAndCube.lean`. Shipped instead (no dependency on that file):
+
+- `mlkem512CubeDirs` - a direction supply: `pk -> meas -> Fin (4 * 512) -> Word`;
+- `mlkem512ExtractWithVecs` - the shipped extractor with only its sixth component replaced;
+- `filtrationCentre_mlkem512ExtractWithVecs` (`rfl`) - **the Babai centre does not read the direction slot**
+  (`MLKEMDirectFiltrationBridge.lean:190-195` uses components 1-5 only), so adding slack cannot move it;
+- `filtrationVecs_mlkem512ExtractWithVecs` (`rfl`) - the directions are exactly the supplied ones;
+- `mlkem512CoverPredWithVecs` - the `3 ^ 4 = 81` member cover predicate;
+- `mlkem512CoverPred_le_withVecs` - **the shipped `hcover` implies the slack one**, so the slack form is a
+  legitimate weakening of the goal's single hypothesis.
+
+Two facts this pinned down. (1) Slack is free on the quantum side and expensive on the classical side: with
+`vecs = 0` the box checks `hsmall`/`hresid` are theorems about the key (`mlkem512AbsSmall_keySecretWords`),
+because every ternary combination is the secret; with nonzero directions they quantify over the other
+`3 ^ K - 1` members, so they must be proved of the supplied directions - i.e. of the recovered tower vectors
+being short. That is the exact exchange rate, not a vague difficulty. (2) Elaboration lesson: `rw` inside a
+goal containing `filtrationCentre mlkem512CubeExtractFn ...` stalls in `whnf` (the term hides
+`selectFirstCand`/`decide` over `89600` candidates); an abstract transport lemma
+(`ternaryCube_eq_mem`) plus term-mode `Eq.trans` builds the same result in seconds.

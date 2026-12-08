@@ -129,6 +129,14 @@ theorem mem_ternaryCube_base {d K : ℕ} (base : Fin (d * 256) → Crypto.Word)
     (vecs : Fin (K * (d * 256)) → Crypto.Word) : base ∈ TernaryCube base vecs :=
   ⟨fun _ => ⟨0, by positivity⟩, fun idx => (ternaryComb_zeroCode base vecs idx).symm⟩
 
+/-- **Anything equal to the centre lies in the cube.** The abstract transport used to move a cover
+statement from a degenerate cube to a slack one without rewriting inside concrete extractor terms. -/
+theorem ternaryCube_eq_mem {d K : ℕ} (base : Fin (d * 256) → Crypto.Word)
+    (vecs : Fin (K * (d * 256)) → Crypto.Word) (x : Fin (d * 256) → Crypto.Word)
+    (h : x = base) : x ∈ TernaryCube base vecs := by
+  obtain rfl := h
+  exact mem_ternaryCube_base _ _
+
 /-! ## 2. Naming the classical post-processor's data -/
 
 /-- The type of the polymorphic classical Stage 3-4 post-processor: it reads the packed public key
