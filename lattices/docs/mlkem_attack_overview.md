@@ -488,3 +488,40 @@ Two mismatches must be bridged before this theorem can feed `hcover`:
 So the funnel is now explicit: everything in the direct lane reduces to **`hnear`** (Klein-sampler
 correctness via `htable_eq`) plus the two identifications above; `hser`, `hdisj`, `hK_cur` and the
 resource accounting are already available, and `happrox` is available modulo the other lane's `hstores`.
+
+## Iteration 20: the resource half of the sub-`2^256` certificate is unconditional
+
+`MLKEMMainToSuccessProb.lean:118` (`mlkem_resourceBounded_of_main_den`) makes the split explicit: its
+`Uses` bullet uses only `hepisodic` and the runtime bound `hT`, while the success hypothesis `hden` is
+consumed solely by the `Solves` bullet. Both `hepisodic` ingredients were already closed for this bank,
+so replicating that bullet gives, with **no hypothesis at all** (`MLKEMDirectLayerCircuits.lean`,
+section 13):
+
+```
+mlkem512_placedBank_cube_uses_only (D : MLKEM512EpisodeData) :
+  ∃ program Q, Prog.Uses program (keyRecovery ⟨2,3,2,10,4⟩ 256 3329).ar.withCoin [256,2]
+      { time := 2^104, qubits := Q, space := 2^104,
+        depth := mlkemPubKeyBitLen 2 + 2^76, queries := 0 } Option.isSome
+
+mlkem512_placedBank_cube_uses_only_D0      -- same, at the closed named bundle
+```
+
+This is the first unconditional sub-`2^256` statement in this lane about a concrete ML-KEM-512
+key-recovery program: 14 compiled doubling-tower episodes with the real Cayley layer generators plus the
+`K = 4` classical extract, proved to run the key-recovery arithmetic in `2^104` time and space, depth
+`< 2^256`, zero queries. What it does NOT say is that the output is the secret - that is
+`mlkem512_cube_one_hyp_D0`, still conditional on `hcover`. It therefore cannot be wired into
+`Solution/MLKEMConcrete.lean`, which requires `SolvesAllInstancesButFraction` as well; the split of the
+goal into a proved half and a conditional half is now exact.
+
+Ingredients, all previously verified: `main_uses_of_episodic_mlkem` (`UnitaryEpisodicProg.lean:618`),
+`mlkem_main_within` (`MLKEMMainToSuccessProb.lean:65`),
+`mlkemDirectFullSolverMain_episodic` (`MLKEMDirectFullSolverMain.lean:255`) fed
+`mlkemDirectStage2BankStmt_episodic` + `compileLoadedPlacedEpisode_episodic` + `episodicTrace_mono` +
+`mlkemLayerCircuitFamily_length_lt_two_pow76`, `den_mlkemFullExtractCubeStmt` for the `hextract` slot,
+and `mlkem512_placedBank_cube_hT` for `hT`. Axioms: `propext, Classical.choice, Quot.sound`.
+
+Two elaboration traps hit on the way: `mlkemLayerCircuitFamily` does NOT take the angle-SLP length bound
+(only `mlkemLayerCircuitFamily_length_lt_two_pow76` does), and `obtain ⟨huses⟩ :=
+main_uses_of_episodic_mlkem …` destroys the result by forcing `Prog.Uses` to unfold into its quantifier
+form - a plain `have` keeps the structure so that `.qubits` / `.space` / `.queries` / `.depth` project.

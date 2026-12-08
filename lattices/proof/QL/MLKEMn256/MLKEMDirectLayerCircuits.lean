@@ -1034,4 +1034,72 @@ theorem mlkem512_hser_top (j : ℕ) :
       (⊤ : Subgroup (MLKEMUnitaryGroup 5 (2 * 128) 15)) := le_top
 
 
+/-! ## 13. The resource half is unconditional
+
+The engine's own assembly (`MLKEMMainToSuccessProb.lean:133-141`) shows `Prog.Uses` is produced from
+`hepisodic` and the runtime bound `hT` alone; the success hypothesis `hden`/`hval` is consumed only by
+the `Solves` bullet. Both ingredients are already closed for this bank, so the resource certificate
+below carries NO hypothesis at all. -/
+
+/-- **Unconditional resource certificate for the concrete ML-KEM-512 key-recovery program.** There is
+a program, assembled from the 14 compiled doubling-tower episodes plus the `K = 4` classical extract,
+which `Prog.Uses` the ML-KEM-512 key-recovery arithmetic with `time = space = 2^104 < 2^256`,
+`depth = mlkemPubKeyBitLen 2 + 2^76 < 2^256` and `queries := 0`. Nothing about recovery probability is
+claimed here - that is `mlkem512_cube_one_hyp_D0`. -/
+theorem mlkem512_placedBank_cube_uses_only (D : MLKEM512EpisodeData) :
+    ∃ (program : Minimal.QuantumProgram) (Q : ℕ),
+        Prog.Uses program
+          (Minimal.MLKEMLike.keyRecovery ⟨2, 3, 2, 10, 4⟩ 256 3329).ar.withCoin [256, 2]
+            { time := 2 ^ 104, qubits := Q, space := 2 ^ 104,
+              depth := mlkemPubKeyBitLen 2 + 2 ^ 76, queries := 0 }
+            Option.isSome := by
+  set q := mlkemLayerWires 5
+  set Ddep := mlkemPubKeyBitLen 2 + 2 ^ 76
+  set hm := mlkemLayerWires_5_hm
+  set fam := mlkemLayerCircuitFamily 5 1536 15 24 24 D.angleSLPs D.angleWires D.targs
+    D.hdisj D.I_bv D.Ms D.Madjs
+  set episodes : Fin 14 → Stmt Arity.empty.withCoin.qsig
+      [.data (.vec (mlkemPubKeyBitLen 2) .one)] [.data (.vec q .one)] [.vec 0 .one] :=
+    fun i => compileLoadedPlacedEpisode q (mlkemPubKeyBitLen 2) mlkemLayerWires_5_pos
+      mlkemLayerWires_5_hmin (fam i)
+  set bankStmt := mlkemDirectStage2BankStmt 2 28 (5 * 5 * 128) q hm episodes
+  set extractStmt := mlkemFullExtractCubeStmt 2 4 ((5 * 5 * 128) * 28) (5 * 256) (5 * 5 * 128) 3 1785
+    (by decide) (by decide)
+  set M := mlkemDirectFullSolverMain 2 1 4 1785 1 1 mlkemStage2BankMeasBits
+    (by decide) (by decide) (by decide) bankStmt extractStmt
+  have hlen : ∀ i : Fin 14, (fam i).length ≤ 2 ^ 76 := fun i =>
+    Nat.le_of_lt (mlkemLayerCircuitFamily_length_lt_two_pow76 5 (by decide) (by decide)
+      D.angleSLPs D.hL_ang D.angleWires D.targs D.hdisj D.I_bv D.Ms D.Madjs i)
+  have hbank_ep : ∀ r w, (bankStmt.den r w).All fun es _ => EpisodicTrace Ddep es := by
+    simpa only [bankStmt] using
+      mlkemDirectStage2BankStmt_episodic 2 28 (5 * 5 * 128) q Ddep hm episodes
+        fun i r w =>
+          (compileLoadedPlacedEpisode_episodic q (mlkemPubKeyBitLen 2) mlkemLayerWires_5_pos
+            mlkemLayerWires_5_hmin (fam i) r w).mono
+            fun es _ hep => episodicTrace_mono (Nat.add_le_add_left (hlen i) _) hep
+  have hepi : ∀ r w, (M.body.den r w).All fun es _ => EpisodicTrace Ddep es :=
+    mlkemDirectFullSolverMain_episodic 2 1 4 1785 1 1 mlkemStage2BankMeasBits Ddep
+      (by decide) (by decide) (by decide) bankStmt hbank_ep extractStmt
+      (mlkemFullExtractCubeFn 2 4 ((5 * 5 * 128) * 28) (5 * 256) (5 * 5 * 128) 3 1785 (by decide))
+      (den_mlkemFullExtractCubeStmt 2 4 ((5 * 5 * 128) * 28) (5 * 256) (5 * 5 * 128) 3 1785
+        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+  have hT : M.code.overhead + (Prog.wt 256 + Prog.wt 2) + M.cost Arity.empty.withCoin.prices ≤
+      2 ^ 104 := by
+    simpa only [M, bankStmt, extractStmt, episodes, fam, q, Ddep] using
+      mlkem512_placedBank_cube_hT D.angleSLPs D.hL_ang D.angleWires D.targs D.hdisj D.I_bv D.Ms D.Madjs
+  have huses := main_uses_of_episodic_mlkem 2 Ddep M hepi
+  exact ⟨M.code.assemble, M.body.ancillas,
+    Prog.Uses.intro (mlkem_main_within 2 (2 ^ 104) M hT) huses.qubits
+      (huses.space.imp fun _ hs => hs.trans (Nat.cast_le.2 hT)) huses.queries huses.depth⟩
+
+/-- **Unconditional resource certificate for the named closed bundle's program.** -/
+theorem mlkem512_placedBank_cube_uses_only_D0 :
+    ∃ (program : Minimal.QuantumProgram) (Q : ℕ),
+        Prog.Uses program
+          (Minimal.MLKEMLike.keyRecovery ⟨2, 3, 2, 10, 4⟩ 256 3329).ar.withCoin [256, 2]
+            { time := 2 ^ 104, qubits := Q, space := 2 ^ 104,
+              depth := mlkemPubKeyBitLen 2 + 2 ^ 76, queries := 0 }
+            Option.isSome :=
+  mlkem512_placedBank_cube_uses_only mlkem512EpisodeData0
+
 end QL.MLKEMn256
