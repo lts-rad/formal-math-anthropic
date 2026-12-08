@@ -559,3 +559,40 @@ program is `mlkem512_placedBank_cube_uses_only` / `…_D0` (iteration 20), which
 says nothing about recovery; recovery remains `mlkem512_cube_one_hyp_D0`, conditional on `hcover`.
 
 Axioms of the new lemma: `propext, Classical.choice, Quot.sound`.
+
+## Iteration 22: the far half of the span-to-secret bridge is proved; the near half is now well-typed
+
+Adding `MLKEMDirectLayerCircuits.lean` section 14 (`import QL.MLKEMn256.DoublingCongruenceTower`):
+
+| Object | Content |
+|---|---|
+| `kannanSecretVec_inl` | `mlkemKannanSecretVec s e (Sum.inl ⟨i, _⟩) = -s i` |
+| `kannanSecretVec_inr` | `mlkemKannanSecretVec s e (Sum.inr j) = e j` (by `rfl`) |
+| `mlkemKannanSecretVec_injective` | equal vectors imply `s₁ = s₂ ∧ e₁ = e₂` |
+
+So the secret pair is *explicitly readable* from the Kannan secret vector
+(`DoublingCongruenceTower.lean:293` defines it as `Sum.elim (fun i => if i.1 < d then -s i else 1) e`),
+and the independent tracked lemma `mlkemKannan_secret_mem_and_recovers` (`:303`) already states the same
+reading together with membership of `QL.MLWE.qary (mlkemAugMatrix A t)` and of
+`(mlkemKannanGenQuery A t).L`. Together with `DecodingLink.lean:53`
+(`mlkem3329_listDecode_recovers_secret`), the "output the right object ⇒ recover the key" direction is
+covered from several sides.
+
+**What is therefore actually missing is only the near half**, and it is now a well-typed target: from a
+statement of the form
+
+```
+xorSpan (bankRows (measured data) …) = xorOrth {x | mlkemLayerProdElem 5 j hj x ∈ K}
+```
+
+an equation in `Finset (BitVec (5*5*128))` (i.e. `F₂`-linear data), produce
+`mlkemKannanSecretVec s e : (Fin (d+1) ⊕ Fin m) → Negacyclic ℤ 256`. The mismatch is the same one noted
+in the `3329 · eᵢ = 0` analysis: the HSP/tower machinery's outputs are `ZMod 3329`-module / `F₂`-span
+objects, whereas the secret vector is an integral negacyclic one, and no tracked lemma transports between
+them. That transport - not `Delta`/`K` bookkeeping, not `hdisj`, not the cost accounting - is the
+load-bearing open object in this lane.
+
+Tooling notes corrected this iteration: `warningAsError` is **not** in effect for this library (the build
+reports "successfully" with linter warnings present), so warnings must be cleaned by hand rather than
+relying on the build to reject them; `Negate.neg` is not a nameable function (write `fun x => -(s x)`);
+`obtain ⟨h⟩` on a `Prog.Uses` conclusion unfolds it and loses the structure projections.

@@ -10,6 +10,7 @@ Copyright (c) 2026. All rights reserved.
 import QL.MLKEMn256.MLKEMDirectProdLayerHSP
 import QL.MLKEMn256.MLKEMDirectStackComplete
 import QL.MLKEMn256.MLKEMDirectFiltrationBridge
+import QL.MLKEMn256.DoublingCongruenceTower
 
 /-!
 # The 14 layer episodes as a definition: wiring the sub-`2^256` certificate
@@ -1133,5 +1134,46 @@ theorem xorOrth_univ_eq_zero (m : ℕ) (hm : 0 < m) :
     rw [Finset.mem_singleton.1 ha, Finset.mem_singleton.1 hb]
     simp
   rw [huniv, xorOrth_xorOrth_eq hm hz]
+
+/-! ## 14. The far end of the missing bridge: the secret IS readable off the Kannan vector
+
+Iteration 21 located the gap as "no lemma turns recovered span data into the secret". The far half of
+that bridge needs no new work: `mlkemKannanSecretVec s e`
+(`DoublingCongruenceTower.lean:293`) is `Sum.elim (fun i => if i.1 < d then -s i else 1) e`, so the key
+pair is literally read off its coordinates. What is absent from the tree is the NEAR half: nothing
+derives this vector (or its `p01CoordVec`) from a statement of the form
+`xorSpan (bankRows …) = xorOrth {x | mlkemLayerProdElem x ∈ K}` - the recovered object lives in
+`Finset (BitVec (5*5*128))`, an `F₂`-span, while the vector lives in
+`(Fin (d+1) ⊕ Fin m) → Negacyclic ℤ 256`. -/
+
+/-- The secret component of a Kannan secret vector: reading coordinate `i` of the left summand and
+negating returns `s i`. -/
+theorem kannanSecretVec_inl {d m : ℕ} (s : Fin d → Negacyclic ℤ 256)
+    (e : Fin m → Negacyclic ℤ 256) (i : Fin d) :
+    mlkemKannanSecretVec s e (Sum.inl ⟨i.1, by simp⟩) = -s i := by
+  unfold mlkemKannanSecretVec
+  show (if h : (⟨i.1, by simp⟩ : Fin (d + 1)).1 < d then -s ⟨i.1, h⟩ else 1) = -s i
+  split
+  · exact congrArg (fun x : Fin d => -(s x)) (Fin.eq_of_val_eq rfl)
+  · rename_i hneg
+    simp only at hneg
+    omega
+
+/-- The noise component of a Kannan secret vector is verbatim `e`. -/
+theorem kannanSecretVec_inr {d m : ℕ} (s : Fin d → Negacyclic ℤ 256)
+    (e : Fin m → Negacyclic ℤ 256) (j : Fin m) :
+    mlkemKannanSecretVec s e (Sum.inr j) = e j := rfl
+
+/-- **The Kannan secret vector determines the whole key pair.** -/
+theorem mlkemKannanSecretVec_injective {d m : ℕ}
+    (s₁ s₂ : Fin d → Negacyclic ℤ 256) (e₁ e₂ : Fin m → Negacyclic ℤ 256)
+    (h : mlkemKannanSecretVec s₁ e₁ = mlkemKannanSecretVec s₂ e₂) : s₁ = s₂ ∧ e₁ = e₂ := by
+  refine ⟨funext fun i => ?_, funext fun j => ?_⟩
+  · have hi := congrFun h (Sum.inl ⟨i.1, by omega⟩)
+    rw [kannanSecretVec_inl s₁ e₁ i, kannanSecretVec_inl s₂ e₂ i] at hi
+    exact neg_injective hi
+  · have hj := congrFun h (Sum.inr j)
+    rw [kannanSecretVec_inr s₁ e₁ j, kannanSecretVec_inr s₂ e₂ j] at hj
+    exact hj
 
 end QL.MLKEMn256
