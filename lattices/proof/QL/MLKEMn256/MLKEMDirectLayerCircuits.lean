@@ -1279,4 +1279,174 @@ theorem mlkem1024LayerCircuitFamily_length_lt_two_pow84 (W : MLKEM1024EpisodeDat
   mlkem1024HighPrecEpisodePlaced_length_lt (i.val + 1) (by omega) (W.angleSLPs i) (W.hL_ang i)
     (W.angleWires i) (W.targs i) (W.hdisj i)
 
+/-! ## 17. ML-KEM-768: bank, episodicity, unconditional resource certificate
+
+Mirrors sections 5 and 13 at `d = 3, u = 7, s = 29, numBlocks = 7·7·128, K = 4, η₁ = 2, R = 1775`
+(`mlkem768EpisodeQubits = 726671` by `decide`, `MLKEM768And1024LayerRecovery.lean:37-40`). The angle SLPs
+and Klein tables here are the empty scaffolding instance, so this certifies the RESOURCE chain at 768
+parameters; it makes no recovery claim.
+-/
+
+/-- Measurement width produced by the 14-episode ML-KEM-768 bank: `L · (R_bank · m)` with
+`R_bank = (7·7·128)·29` and `m = (2d+1)²·128 = 6272`. -/
+def mlkem768Stage2BankMeasBits : ℕ :=
+  14 * ((7 * 7 * 128 * 29) * ((2 * 3 + 1) * (2 * 3 + 1) * 128))
+
+theorem mlkem768EpisodeQubits_pos : 0 < mlkem768EpisodeQubits := by
+  rw [mlkem768EpisodeQubits_eq]; decide
+
+theorem mlkem768EpisodeQubits_one_lt : 1 < mlkem768EpisodeQubits := by
+  rw [mlkem768EpisodeQubits_eq]; decide
+
+theorem mlkem768EpisodeQubits_hmin : mlkemPubKeyBitLen 3 ≤ mlkem768EpisodeQubits := by
+  rw [mlkem768EpisodeQubits_eq]; decide
+
+theorem mlkem768EpisodeQubits_hm : 7 * 7 * 128 ≤ mlkem768EpisodeQubits := by
+  rw [mlkem768EpisodeQubits_eq]; decide
+
+/-- **A non-vacuous ML-KEM-768 episode bundle.** Empty angle SLPs (so the length bound is `0 ≤ 2^30`)
+and two distinct constant wires. -/
+def mlkem768EpisodeData0 : MLKEM768EpisodeData where
+  angleSLPs := fun _ _ => []
+  hL_ang := fun _ _ => Nat.zero_le _
+  angleWires := fun _ _ => ⟨0, mlkem768EpisodeQubits_pos⟩
+  targs := fun _ _ => ⟨1, mlkem768EpisodeQubits_one_lt⟩
+  hdisj := fun _ _ _ => Fin.ne_of_val_ne (by decide)
+
+/-- The 14 compiled ML-KEM-768 placed episodes. -/
+noncomputable def mlkem768PlacedBankEpisodes : Fin 14 → Stmt Arity.empty.withCoin.qsig
+    [.data (.vec (mlkemPubKeyBitLen 3) .one)] [.data (.vec mlkem768EpisodeQubits .one)] [.vec 0 .one] :=
+  fun i => compileLoadedPlacedEpisode mlkem768EpisodeQubits (mlkemPubKeyBitLen 3)
+    mlkem768EpisodeQubits_pos mlkem768EpisodeQubits_hmin
+    (mlkem768LayerCircuitFamily mlkem768EpisodeData0 i)
+
+/-- **Episodicity of the ML-KEM-768 placed bank.** -/
+theorem mlkem768PlacedBank_episodic : ∀ r w,
+    (mlkemDirectStage2BankStmt 3 29 (7 * 7 * 128) mlkem768EpisodeQubits
+      mlkem768EpisodeQubits_hm mlkem768PlacedBankEpisodes).den r w
+      |>.All fun es _ => EpisodicTrace (mlkemPubKeyBitLen 3 + 2 ^ 84) es :=
+  mlkemDirectStage2BankStmt_episodic 3 29 (7 * 7 * 128) mlkem768EpisodeQubits
+    (mlkemPubKeyBitLen 3 + 2 ^ 84) mlkem768EpisodeQubits_hm mlkem768PlacedBankEpisodes
+    fun i r w =>
+      (compileLoadedPlacedEpisode_episodic mlkem768EpisodeQubits (mlkemPubKeyBitLen 3)
+        mlkem768EpisodeQubits_pos mlkem768EpisodeQubits_hmin
+        (mlkem768LayerCircuitFamily mlkem768EpisodeData0 i) r w).mono
+        fun _ _ hep =>
+          episodicTrace_mono
+            (Nat.add_le_add_left
+              (Nat.le_of_lt (mlkem768LayerCircuitFamily_length_lt_two_pow84 mlkem768EpisodeData0 i)) _)
+            hep
+
+/-- The composed ML-KEM-768 solver main: the placed bank in the `stage2` slot plus the `K = 4` cube
+extract at `d = 3`. -/
+noncomputable def mlkem768CubeSolverMain :
+    Crypto.Lang.Main Arity.empty.withCoin.qsig 256 [.vec 0 .one] (mlkemFullSecretWords 3) :=
+  mlkemDirectFullSolverMain 3 1 4 1775 1 1 mlkem768Stage2BankMeasBits
+    (by decide) (by decide) (by decide)
+    (mlkemDirectStage2BankStmt 3 29 (7 * 7 * 128) mlkem768EpisodeQubits
+      mlkem768EpisodeQubits_hm mlkem768PlacedBankEpisodes)
+    (mlkemFullExtractCubeStmt 3 4 ((7 * 7 * 128) * 29) (7 * 256) (7 * 7 * 128) 2 1775
+      (by decide) (by decide))
+
+/-- **Unconditional resource certificate at ML-KEM-768.** A program assembled from the 14 compiled
+768 episodes plus the `K = 4` cube extract, with a verified `Prog.Uses` certificate against the ML-KEM-768
+key-recovery arithmetic and `queries := 0`. The time bound is the actual composed cost of that program. -/
+theorem mlkem768_placedBank_uses_only :
+    ∃ (program : Minimal.QuantumProgram) (T Q : ℕ),
+        Prog.Uses program
+          (Minimal.MLKEMLike.keyRecovery ⟨3, 2, 2, 10, 4⟩ 256 3329).ar.withCoin [256, 3]
+            { time := T, qubits := Q, space := T,
+              depth := mlkemPubKeyBitLen 3 + 2 ^ 84, queries := 0 }
+            Option.isSome := by
+  set M := mlkem768CubeSolverMain
+  have hepi : ∀ r w, (M.body.den r w).All fun es _ => EpisodicTrace (mlkemPubKeyBitLen 3 + 2 ^ 84) es :=
+    mlkemDirectFullSolverMain_episodic 3 1 4 1775 1 1 mlkem768Stage2BankMeasBits
+      (mlkemPubKeyBitLen 3 + 2 ^ 84) (by decide) (by decide) (by decide)
+      (mlkemDirectStage2BankStmt 3 29 (7 * 7 * 128) mlkem768EpisodeQubits
+        mlkem768EpisodeQubits_hm mlkem768PlacedBankEpisodes)
+      mlkem768PlacedBank_episodic
+      (mlkemFullExtractCubeStmt 3 4 ((7 * 7 * 128) * 29) (7 * 256) (7 * 7 * 128) 2 1775
+        (by decide) (by decide))
+      (mlkemFullExtractCubeFn 3 4 ((7 * 7 * 128) * 29) (7 * 256) (7 * 7 * 128) 2 1775 (by decide))
+      (den_mlkemFullExtractCubeStmt 3 4 ((7 * 7 * 128) * 29) (7 * 256) (7 * 7 * 128) 2 1775
+        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+  have h := main_uses_of_episodic_mlkem 3 (mlkemPubKeyBitLen 3 + 2 ^ 84) M hepi
+  exact ⟨M.code.assemble, M.code.overhead + (Prog.wt 256 + Prog.wt 3) +
+    M.cost Arity.empty.withCoin.prices, M.body.ancillas, h⟩
+
+/-! ## 18. ML-KEM-1024: the same chain at `d = 4, u = 9, s = 30, K = 10, η₁ = 2, R = 2215` -/
+
+/-- Measurement width produced by the 14-episode ML-KEM-1024 bank. -/
+def mlkem1024Stage2BankMeasBits : ℕ :=
+  14 * ((9 * 9 * 128 * 30) * ((2 * 4 + 1) * (2 * 4 + 1) * 128))
+
+theorem mlkem1024EpisodeQubits_pos : 0 < mlkem1024EpisodeQubits := by decide
+theorem mlkem1024EpisodeQubits_one_lt : 1 < mlkem1024EpisodeQubits := by decide
+theorem mlkem1024EpisodeQubits_hmin : mlkemPubKeyBitLen 4 ≤ mlkem1024EpisodeQubits := by decide
+theorem mlkem1024EpisodeQubits_hm : 9 * 9 * 128 ≤ mlkem1024EpisodeQubits := by decide
+
+/-- Non-vacuous ML-KEM-1024 episode bundle (scaffolding: empty angle SLPs, two distinct wires). -/
+def mlkem1024EpisodeData0 : MLKEM1024EpisodeData where
+  angleSLPs := fun _ _ => []
+  hL_ang := fun _ _ => Nat.zero_le _
+  angleWires := fun _ _ => ⟨0, mlkem1024EpisodeQubits_pos⟩
+  targs := fun _ _ => ⟨1, mlkem1024EpisodeQubits_one_lt⟩
+  hdisj := fun _ _ _ => Fin.ne_of_val_ne (by decide)
+
+noncomputable def mlkem1024PlacedBankEpisodes : Fin 14 → Stmt Arity.empty.withCoin.qsig
+    [.data (.vec (mlkemPubKeyBitLen 4) .one)] [.data (.vec mlkem1024EpisodeQubits .one)] [.vec 0 .one] :=
+  fun i => compileLoadedPlacedEpisode mlkem1024EpisodeQubits (mlkemPubKeyBitLen 4)
+    mlkem1024EpisodeQubits_pos mlkem1024EpisodeQubits_hmin
+    (mlkem1024LayerCircuitFamily mlkem1024EpisodeData0 i)
+
+/-- **Episodicity of the ML-KEM-1024 placed bank.** -/
+theorem mlkem1024PlacedBank_episodic : ∀ r w,
+    (mlkemDirectStage2BankStmt 4 30 (9 * 9 * 128) mlkem1024EpisodeQubits
+      mlkem1024EpisodeQubits_hm mlkem1024PlacedBankEpisodes).den r w
+      |>.All fun es _ => EpisodicTrace (mlkemPubKeyBitLen 4 + 2 ^ 84) es :=
+  mlkemDirectStage2BankStmt_episodic 4 30 (9 * 9 * 128) mlkem1024EpisodeQubits
+    (mlkemPubKeyBitLen 4 + 2 ^ 84) mlkem1024EpisodeQubits_hm mlkem1024PlacedBankEpisodes
+    fun i r w =>
+      (compileLoadedPlacedEpisode_episodic mlkem1024EpisodeQubits (mlkemPubKeyBitLen 4)
+        mlkem1024EpisodeQubits_pos mlkem1024EpisodeQubits_hmin
+        (mlkem1024LayerCircuitFamily mlkem1024EpisodeData0 i) r w).mono
+        fun _ _ hep =>
+          episodicTrace_mono
+            (Nat.add_le_add_left
+              (Nat.le_of_lt (mlkem1024LayerCircuitFamily_length_lt_two_pow84 mlkem1024EpisodeData0 i)) _)
+            hep
+
+noncomputable def mlkem1024CubeSolverMain :
+    Crypto.Lang.Main Arity.empty.withCoin.qsig 256 [.vec 0 .one] (mlkemFullSecretWords 4) :=
+  mlkemDirectFullSolverMain 4 1 10 2215 1 1 mlkem1024Stage2BankMeasBits
+    (by decide) (by decide) (by decide)
+    (mlkemDirectStage2BankStmt 4 30 (9 * 9 * 128) mlkem1024EpisodeQubits
+      mlkem1024EpisodeQubits_hm mlkem1024PlacedBankEpisodes)
+    (mlkemFullExtractCubeStmt 4 10 ((9 * 9 * 128) * 30) (9 * 256) (9 * 9 * 128) 2 2215
+      (by decide) (by decide))
+
+/-- **Unconditional resource certificate at ML-KEM-1024.** -/
+theorem mlkem1024_placedBank_uses_only :
+    ∃ (program : Minimal.QuantumProgram) (T Q : ℕ),
+        Prog.Uses program
+          (Minimal.MLKEMLike.keyRecovery ⟨4, 2, 2, 11, 5⟩ 256 3329).ar.withCoin [256, 4]
+            { time := T, qubits := Q, space := T,
+              depth := mlkemPubKeyBitLen 4 + 2 ^ 84, queries := 0 }
+            Option.isSome := by
+  set M := mlkem1024CubeSolverMain
+  have hepi : ∀ r w, (M.body.den r w).All fun es _ => EpisodicTrace (mlkemPubKeyBitLen 4 + 2 ^ 84) es :=
+    mlkemDirectFullSolverMain_episodic 4 1 10 2215 1 1 mlkem1024Stage2BankMeasBits
+      (mlkemPubKeyBitLen 4 + 2 ^ 84) (by decide) (by decide) (by decide)
+      (mlkemDirectStage2BankStmt 4 30 (9 * 9 * 128) mlkem1024EpisodeQubits
+        mlkem1024EpisodeQubits_hm mlkem1024PlacedBankEpisodes)
+      mlkem1024PlacedBank_episodic
+      (mlkemFullExtractCubeStmt 4 10 ((9 * 9 * 128) * 30) (9 * 256) (9 * 9 * 128) 2 2215
+        (by decide) (by decide))
+      (mlkemFullExtractCubeFn 4 10 ((9 * 9 * 128) * 30) (9 * 256) (9 * 9 * 128) 2 2215 (by decide))
+      (den_mlkemFullExtractCubeStmt 4 10 ((9 * 9 * 128) * 30) (9 * 256) (9 * 9 * 128) 2 2215
+        (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+  have h := main_uses_of_episodic_mlkem 4 (mlkemPubKeyBitLen 4 + 2 ^ 84) M hepi
+  exact ⟨M.code.assemble, M.code.overhead + (Prog.wt 256 + Prog.wt 4) +
+    M.cost Arity.empty.withCoin.prices, M.body.ancillas, h⟩
+
 end QL.MLKEMn256

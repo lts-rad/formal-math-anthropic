@@ -666,3 +666,34 @@ Remaining steps for a 768 unconditional resource certificate, in order: bank `St
 iterations at 512), then `main_uses_of_episodic_mlkem 3` + `mlkem_main_within 3`. Same for `d = 4`.
 
 Axioms: `propext, Classical.choice, Quot.sound`.
+
+## Iteration 26: unconditional resource certificates at all three NIST parameter sets
+
+Sections 17-18 of `MLKEMDirectLayerCircuits.lean` add, mirroring sections 5/11/13:
+
+| Object | Parameters | Content |
+|---|---|---|
+| `mlkem768Stage2BankMeasBits` | `d=3, u=7, s=29, m=6272` | bank output width `14·((7·7·128·29)·m)` |
+| `mlkem768EpisodeData0`, `mlkem768PlacedBankEpisodes`, `mlkem768PlacedBank_episodic` | depth `mlkemPubKeyBitLen 3 + 2^84` | 14 compiled placed episodes + episodicity |
+| `mlkem768CubeSolverMain`, **`mlkem768_placedBank_uses_only`** | extract `K = 4, η₁ = 2, R = 1775` | **unconditional** `∃ program T Q, Prog.Uses … {time := T, space := T, queries := 0}` against `keyRecovery ⟨3,2,2,10,4⟩ 256 3329` |
+| `mlkem1024Stage2BankMeasBits` … **`mlkem1024_placedBank_uses_only`** | `d=4, u=9, s=30, K = 10, R = 2215`, `keyRecovery ⟨4,2,2,11,5⟩` | same at ML-KEM-1024 |
+
+Together with `mlkem512_cube_resource_below_2pow256` this gives a verified finite-cost `Prog.Uses`
+certificate for a concrete 14-episode placed-bank key-recovery program at **each** of ML-KEM-512, 768 and
+1024, with `queries := 0` and standard axioms only.
+
+Three honest limitations on the 768/1024 half:
+
+1. **No numeral yet.** `time` is the program's actual composed cost expression
+   (`M.code.overhead + (Prog.wt 256 + Prog.wt d) + M.cost …`), not a checked bound like 512's `2^104`. The
+   explicit `< 2^256` certification needs a `kernel_le` numeric run for each set. The margin should be
+   comfortable: the sibling 768 reduction `mlkem768_directComplete_sub2pow256_of_placed`
+   (`MLKEMDirectStackComplete.lean:1322`) already reaches `2^246 < 2^256` under `L_ep ≤ 2^220`, and these
+   episodes have `L_ep ≤ 2^84`. That check is the next concrete task.
+2. **Scaffolding angle data.** `mlkem768EpisodeData0` / `mlkem1024EpisodeData0` use empty angle SLPs and
+   two constant wires, so the certified programs are concrete but their state preparation ignores the
+   key's noise angles - the same caveat as `mlkem512EpisodeData0`, and the reason no `Solves` claim is
+   attached.
+3. **Different episode variant.** These use the `HighPrec` (`< 2^84`) constructor, which takes no
+   `I_bv`/`Ms`/`Madjs`, so the 768/1024 chains are parallel to - not instances of - the 512 `ProdLayer`
+   lane, and their cover/hit predicates have not been re-derived.
