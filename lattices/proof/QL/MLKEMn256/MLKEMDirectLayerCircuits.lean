@@ -1025,10 +1025,13 @@ same numbers this file's bank uses. Its hypotheses are `hser`, `happrox`, `hdisj
 episode data, and the first is free:
 -/
 
-/-- The `hser` side condition of `val_mlkem512Layer_full_span_ge` is vacuous at `K_full = ⊤` (the full
-group), which is the instantiation that lets `happrox` be supplied by the Gaussian-ball `ApproxHides`
-lemmas (`MLKEMDirectGaussHides.lean:255`, `MLKEMDirectStage2Hides.lean:42`) instead of the class-state
-route. -/
+/-- The `hser` side condition of `val_mlkem512Layer_full_span_ge` is vacuous at `K_full = ⊤`. **But that
+instantiation is useless**, as `xorOrth_univ_eq_zero` below proves: `xorOrth univ = {0}`, so the
+theorem's conclusion degenerates to `xorSpan (bankRows …) = {0}`. Recorded because the type-correct
+route "take `K_full = ⊤` so that `hser` is free and `happrox` can come from the Gaussian-ball
+`ApproxHides` lemmas (`MLKEMDirectGaussHides.lean:255`, `MLKEMDirectStage2Hides.lean:42`)" looks
+attractive and goes nowhere: `K_full` must instead be chosen so that `xorOrth {x | mlkemLayerProdElem
+x ∈ K_full}` is the subspace that identifies the secret. -/
 theorem mlkem512_hser_top (j : ℕ) :
     unitarySeries (MLKEMUnitaryRing 5 (2 * 128) 15) (j + 1) ≤
       (⊤ : Subgroup (MLKEMUnitaryGroup 5 (2 * 128) 15)) := le_top
@@ -1101,5 +1104,34 @@ theorem mlkem512_placedBank_cube_uses_only_D0 :
               depth := mlkemPubKeyBitLen 2 + 2 ^ 76, queries := 0 }
             Option.isSome :=
   mlkem512_placedBank_cube_uses_only mlkem512EpisodeData0
+
+/-- **The `K_full = ⊤` instantiation degenerates, proved.** `xorOrth univ = {0}`, so the conclusion of
+`val_mlkem512Layer_full_span_ge` (`MLKEM512LayerRecovery.lean:421`) at `K_full = ⊤` reads
+`xorSpan (bankRows …) = {0}`: the `hser` side condition being free there buys a statement that the
+recovered bank rows span only zero, which is neither useful nor expected. The usable instantiation has
+to pick `K_full` so that `xorOrth {x | mlkemLayerProdElem 5 j hj x ∈ K_full}` is the subspace whose
+equality with the recovered span IDENTIFIES THE SECRET - and no lemma in the tree currently provides
+that identification. Hence "construct `Delta` and `K`" is not one task but two: the group-theoretic
+instantiation, and the span-to-secret bridge. -/
+theorem xorOrth_univ_eq_zero (m : ℕ) (hm : 0 < m) :
+    xorOrth (Finset.univ : Finset (BitVec m)) = ({0} : Finset (BitVec m)) := by
+  have hbz : ∀ y : BitVec m, bitInner y 0 = false := by
+    intro y
+    have h := bitInner_xor_right y 0 0
+    simpa using h
+  have huniv : (Finset.univ : Finset (BitVec m)) = xorOrth ({0} : Finset (BitVec m)) := by
+    ext y
+    simp only [xorOrth, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+    constructor
+    · intro _ h hh
+      rw [hh]
+      exact hbz y
+    · intro _
+      trivial
+  have hz : IsXorSubgroup ({0} : Finset (BitVec m)) := by
+    refine ⟨Finset.mem_singleton.mpr rfl, fun a ha b hb => ?_⟩
+    rw [Finset.mem_singleton.1 ha, Finset.mem_singleton.1 hb]
+    simp
+  rw [huniv, xorOrth_xorOrth_eq hm hz]
 
 end QL.MLKEMn256

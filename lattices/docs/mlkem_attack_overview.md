@@ -525,3 +525,37 @@ Two elaboration traps hit on the way: `mlkemLayerCircuitFamily` does NOT take th
 (only `mlkemLayerCircuitFamily_length_lt_two_pow76` does), and `obtain ⟨huses⟩ :=
 main_uses_of_episodic_mlkem …` destroys the result by forcing `Prog.Uses` to unfold into its quantifier
 form - a plain `have` keeps the structure so that `.qubits` / `.space` / `.queries` / `.depth` project.
+
+## Iteration 21: a correction to iteration 19, plus three "looks like a bound, isn't" warnings
+
+**Correction.** Iteration 19 noted that `hser` in `val_mlkem512Layer_full_span_ge` is free at
+`K_full = ⊤`, which makes `happrox` reachable from the tracked Gaussian-ball `ApproxHides` lemmas. That
+route is type-correct but worthless, and this is now a proved fact rather than an opinion:
+
+```
+xorOrth_univ_eq_zero (m) (hm : 0 < m) : xorOrth Finset.univ = {0}
+```
+
+(via `univ = xorOrth {0}` and `xorOrth_xorOrth_eq`, `MLKEMDirectOracleHSP.lean:49`). So the theorem's
+conclusion at `K_full = ⊤` degenerates to `xorSpan (bankRows …) = {0}`. `K_full` must be chosen so that
+`xorOrth {x | mlkemLayerProdElem 5 j hj x ∈ K_full}` is the subspace whose equality with the recovered
+span **identifies the secret**. Searching for that bridge: no file named `GeneratorsToSecret.lean` exists
+in the tree, and no tracked lemma connects a `xorSpan = xorOrth H` conclusion to `key.s` /
+`keySecretWords`. Therefore "construct `Delta` and `K`" is really two tasks - the group-theoretic
+instantiation and the span-to-secret identification - and the second has no starting point in the repo.
+
+**Three statements that must not be read as attack bounds.** All three are true theorems and all three
+are pure arithmetic about a budget or probability expression, with no `Prog.Uses` or `Solves` attached:
+
+| Statement | What it actually says | Wiring status |
+|---|---|---|
+| `loadedBennettHSP_multi_round_ge_15_16` (`MLKEMDirectLoadedHSPRecovery.lean:179`) | `15/16 ≤ 1 - R·2⁻¹⁶` for `R ≤ 2^12`; its docstring's "giving total success probability ≥ 15/16" is prose about an instantiation, not a proved claim about a program | cited by nothing |
+| `stage2_unitary_direct_cost_lt_2pow256` (`MLKEMDirectStage2Unitary.lean:221`) | inequalities between the numeric function `stage2DirectCycleBudget d P` and `2^202 / 2^218 / 2^229` | cited only by the next row |
+| `mlkemFull4StageCycleBudget_lt_2pow256` (`MLKEMDirectLoadedHSPRecovery.lean:201`) | `2^29 + stage2DirectCycleBudget d P + 2^47 < 2^203 / 2^219 / 2^230` | **no `Uses`, no `Solves`, absent from `Solution/`** |
+
+These are the most likely source of a mistaken impression that a sub-`2^256` attack is on hand. As of
+this iteration the ONLY unconditional sub-`2^256` statement about a concrete ML-KEM-512 key-recovery
+program is `mlkem512_placedBank_cube_uses_only` / `…_D0` (iteration 20), which certifies resources and
+says nothing about recovery; recovery remains `mlkem512_cube_one_hyp_D0`, conditional on `hcover`.
+
+Axioms of the new lemma: `propext, Classical.choice, Quot.sound`.
