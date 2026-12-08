@@ -596,3 +596,37 @@ Tooling notes corrected this iteration: `warningAsError` is **not** in effect fo
 reports "successfully" with linter warnings present), so warnings must be cleaned by hand rather than
 relying on the build to reject them; `Negate.neg` is not a nameable function (write `fun x => -(s x)`);
 `obtain ⟨h⟩` on a `Prog.Uses` conclusion unfolds it and loses the structure projections.
+
+## Iteration 23: the goal is now a Lean statement with one named gap
+
+`MLKEMDirectLayerCircuits.lean` section 15 states the loop's target directly:
+
+```
+mlkem512_cube_resource_below_2pow256 :                       -- UNCONDITIONAL
+  ∃ program T Q, T < 2^256 ∧
+     Prog.Uses program (keyRecovery ⟨2,3,2,10,4⟩ 256 3329).ar.withCoin [256,2]
+        { time := T, qubits := Q, space := T, depth := mlkemPubKeyBitLen 2 + 2^76, queries := 0 }
+        Option.isSome
+
+mlkem512_cube_endToEnd_below_2pow256 (hcover) :              -- one hypothesis
+  ∃ program T, T < 2^256 ∧ (∃ Q, Prog.Uses program … {time := T, …} Option.isSome)
+                 ∧ program.SolvesAllInstancesButFraction (keyRecovery ⟨2,3,2,10,4⟩ 256 3329)
+                       [256, 2] T (2^(-(256:ℝ)/2^6))
+```
+
+A correction to iteration 22's framing, found while writing these: the `F₂`-span-versus-integral-vector
+transport is **not** an obstruction in this lane. The certificate's hypothesis and conclusion both live
+at the word level - `keySecretWords key` is `key.s` re-indexed through `finProdFinEquiv`, and
+`read_of_mlkemEncodeSecretQProc_keyCoins` (`MLKEMSolverEndToEnd.lean:294`) is the exact round-trip - so
+`hcover` is a pure probability statement. The transport mismatch only blocks the *other* route, namely
+feeding `val_mlkem512Layer_full_span_ge`'s `xorSpan = xorOrth …` conclusion into this `hcover`.
+
+Also checked and rejected as this iteration's target: extending the unconditional resource certificate to
+ML-KEM-768/1024. The needed stack theorems exist (`mlkem768/1024_directFullSolver_of_filtrationListHit`,
+`MLKEMDirectStackComplete.lean:1819,1881`; `mlkem768/1024_concrete_of_good_key_body_val`,
+`MLKEMDirectGoodKeysBridge.lean:156,181`), but my family gate bound
+`mlkemLayerCircuitFamily_length_lt_two_pow76` is proved only for `4 ≤ u ≤ 6`, i.e. ML-KEM-512 (`u = 5`).
+The 768 and 1024 episodes use `u = 7` and `u = 9`, so their per-episode length bounds have to be
+established first - mechanical but not free.
+
+Axioms of both new theorems: `propext, Classical.choice, Quot.sound`.

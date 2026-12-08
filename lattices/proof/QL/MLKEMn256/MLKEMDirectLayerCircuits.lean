@@ -1176,4 +1176,53 @@ theorem mlkemKannanSecretVec_injective {d m : ℕ}
     rw [kannanSecretVec_inr s₁ e₁ j, kannanSecretVec_inr s₂ e₂ j] at hj
     exact hj
 
+/-! ## 15. The goal, written down
+
+Two corrections to the iteration-22 framing first. In THIS lane the `F₂`-span-versus-integral-vector
+transport is not the obstruction: the certificate's hypothesis and conclusion are both stated at the
+word level, and `keySecretWords key` is definitionally `key.s` re-indexed, with
+`read_of_mlkemEncodeSecretQProc_keyCoins` (`MLKEMSolverEndToEnd.lean:294`) supplying the exact
+round-trip. The transport issue only affects the *other* route (feeding
+`val_mlkem512Layer_full_span_ge`'s `xorSpan` conclusion into this `hcover`). So `hcover` is genuinely a
+probability statement, not a typing gap.
+
+These last two theorems are the loop's target expressed in Lean: the first is the resource half,
+unconditional and explicitly below `2^256`; the second is the full end-to-end statement below `2^256`,
+whose only gap is the named hypothesis `hcover`. -/
+
+/-- **Unconditional, explicitly below `2^256`, resource side.** There is a program and a budget
+`T < 2^256` with a verified `Prog.Uses` certificate against the ML-KEM-512 key-recovery arithmetic,
+zero oracle queries. -/
+theorem mlkem512_cube_resource_below_2pow256 :
+    ∃ (program : Minimal.QuantumProgram) (T Q : ℕ), T < 2 ^ 256 ∧
+        Prog.Uses program
+          (Minimal.MLKEMLike.keyRecovery ⟨2, 3, 2, 10, 4⟩ 256 3329).ar.withCoin [256, 2]
+            { time := T, qubits := Q, space := T,
+              depth := mlkemPubKeyBitLen 2 + 2 ^ 76, queries := 0 }
+            Option.isSome := by
+  obtain ⟨program, Q, huses⟩ := mlkem512_placedBank_cube_uses_only_D0
+  exact ⟨program, 2 ^ 104, Q, mlkem512_cube_time_lt_two_pow256, huses⟩
+
+/-- **The end-to-end goal below `2^256`, with one named gap.** For the closed 14-episode ML-KEM-512
+bank `mlkem512EpisodeData0`, the single hypothesis `hcover` - the bank's measurement lands on a ternary
+cube containing the secret with probability `>= 2/3` for every decodable, uniquely-decodable key -
+yields a program, a budget `T < 2^256`, a verified `Prog.Uses` certificate, and
+`SolvesAllInstancesButFraction` at the challenge's fraction `2^(-(256:R)/2^6)`. -/
+theorem mlkem512_cube_endToEnd_below_2pow256
+    (hcover : ∀ key : Minimal.MLKEMLike.KeyCoins ⟨2, 3, 2, 10, 4⟩ 256 3329,
+        MLWE.Decodable 1 (1311 / 1000) (√1785) (matrixOf key.A) (polys key.s) (polys key.e) →
+        UniqueAtBall512 (matrixOf key.A) (polys key.s) (polys key.e) →
+        (2 : ℝ) / 3 ≤ mlkem512PlacedBankProb mlkem512EpisodeData0 mlkem512CoverPred key) :
+    ∃ (program : Minimal.QuantumProgram) (T : ℕ), T < 2 ^ 256 ∧
+        (∃ Q : ℕ, Prog.Uses program
+            (Minimal.MLKEMLike.keyRecovery ⟨2, 3, 2, 10, 4⟩ 256 3329).ar.withCoin [256, 2]
+              { time := T, qubits := Q, space := T,
+                depth := mlkemPubKeyBitLen 2 + 2 ^ 76, queries := 0 }
+              Option.isSome) ∧
+        program.SolvesAllInstancesButFraction
+          (Minimal.MLKEMLike.keyRecovery ⟨2, 3, 2, 10, 4⟩ 256 3329) [256, 2] T
+          (2 ^ (-(256 : ℝ) / 2 ^ 6)) := by
+  obtain ⟨program, Q, huses, hsolves⟩ := mlkem512_cube_one_hyp_D0 hcover
+  exact ⟨program, 2 ^ 104, mlkem512_cube_time_lt_two_pow256, ⟨Q, huses⟩, hsolves⟩
+
 end QL.MLKEMn256
