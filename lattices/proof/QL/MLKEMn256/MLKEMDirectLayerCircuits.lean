@@ -11,6 +11,7 @@ import QL.MLKEMn256.MLKEMDirectProdLayerHSP
 import QL.MLKEMn256.MLKEMDirectStackComplete
 import QL.MLKEMn256.MLKEMDirectFiltrationBridge
 import QL.MLKEMn256.DoublingCongruenceTower
+import QL.MLKEMn256.MLKEM768And1024LayerRecovery
 
 /-!
 # The 14 layer episodes as a definition: wiring the sub-`2^256` certificate
@@ -1224,5 +1225,58 @@ theorem mlkem512_cube_endToEnd_below_2pow256
           (2 ^ (-(256 : ℝ) / 2 ^ 6)) := by
   obtain ⟨program, Q, huses, hsolves⟩ := mlkem512_cube_one_hyp_D0 hcover
   exact ⟨program, 2 ^ 104, mlkem512_cube_time_lt_two_pow256, ⟨Q, huses⟩, hsolves⟩
+
+/-! ## 16. ML-KEM-768 and ML-KEM-1024 episode families with proved gate bounds
+
+The 512 certificate's family `mlkemLayerCircuitFamily` is hardwired to `1536·15` rounds, `j_k = 24` and
+`4 ≤ u ≤ 6`, so the other two NIST sets cannot reuse it. Their episodes come from
+`mlkem768HighPrecEpisodePlaced` / `mlkem1024HighPrecEpisodePlaced`
+(`MLKEM768And1024LayerRecovery.lean:43,172`), which take NO payload matrices - the Cayley layer action is
+intrinsic to the variant, confirming the section 12 finding that `I_bv`/`Ms`/`Madjs` are group data rather
+than key data - and both have an unconditional `< 2^84` native-gate bound. These two families are the
+prerequisite for replicating sections 11-15 at `d = 3` and `d = 4`.
+-/
+
+/-- Bundle of per-episode data for ML-KEM-768: 14 episodes, `1792·15` angle rounds, 56 angle wires. -/
+structure MLKEM768EpisodeData where
+  angleSLPs : Fin 14 → Fin (1792 * 15) → List (BoolGate mlkem768EpisodeQubits)
+  hL_ang : ∀ (i : Fin 14) (round : Fin (1792 * 15)), (angleSLPs i round).length ≤ 2 ^ 30
+  angleWires : Fin 14 → Fin 56 → Fin mlkem768EpisodeQubits
+  targs : Fin 14 → Fin (1792 * 15) → Fin mlkem768EpisodeQubits
+  hdisj : ∀ (i : Fin 14) (round : Fin (1792 * 15)) (bit : Fin 56),
+    angleWires i bit ≠ targs i round
+
+/-- Bundle of per-episode data for ML-KEM-1024: 14 episodes, `2304·15` angle rounds, 56 angle wires. -/
+structure MLKEM1024EpisodeData where
+  angleSLPs : Fin 14 → Fin (2304 * 15) → List (BoolGate mlkem1024EpisodeQubits)
+  hL_ang : ∀ (i : Fin 14) (round : Fin (2304 * 15)), (angleSLPs i round).length ≤ 2 ^ 30
+  angleWires : Fin 14 → Fin 56 → Fin mlkem1024EpisodeQubits
+  targs : Fin 14 → Fin (2304 * 15) → Fin mlkem1024EpisodeQubits
+  hdisj : ∀ (i : Fin 14) (round : Fin (2304 * 15)) (bit : Fin 56),
+    angleWires i bit ≠ targs i round
+
+/-- The 14 compiled ML-KEM-768 episodes, indexed by the doubling-tower layer `j = i.val + 1`. -/
+noncomputable def mlkem768LayerCircuitFamily (W : MLKEM768EpisodeData) :
+    Fin 14 → List (Placed mlkem768EpisodeQubits Crypto.Gate) :=
+  fun i => mlkem768HighPrecEpisodePlaced (i.val + 1) (by omega) (W.angleSLPs i)
+    (W.angleWires i) (W.targs i) (W.hdisj i)
+
+/-- The 14 compiled ML-KEM-1024 episodes. -/
+noncomputable def mlkem1024LayerCircuitFamily (W : MLKEM1024EpisodeData) :
+    Fin 14 → List (Placed mlkem1024EpisodeQubits Crypto.Gate) :=
+  fun i => mlkem1024HighPrecEpisodePlaced (i.val + 1) (by omega) (W.angleSLPs i)
+    (W.angleWires i) (W.targs i) (W.hdisj i)
+
+/-- **Every ML-KEM-768 episode has fewer than `2^84` native gates.** -/
+theorem mlkem768LayerCircuitFamily_length_lt_two_pow84 (W : MLKEM768EpisodeData) (i : Fin 14) :
+    (mlkem768LayerCircuitFamily W i).length < 2 ^ 84 :=
+  mlkem768HighPrecEpisodePlaced_length_lt (i.val + 1) (by omega) (W.angleSLPs i) (W.hL_ang i)
+    (W.angleWires i) (W.targs i) (W.hdisj i)
+
+/-- **Every ML-KEM-1024 episode has fewer than `2^84` native gates.** -/
+theorem mlkem1024LayerCircuitFamily_length_lt_two_pow84 (W : MLKEM1024EpisodeData) (i : Fin 14) :
+    (mlkem1024LayerCircuitFamily W i).length < 2 ^ 84 :=
+  mlkem1024HighPrecEpisodePlaced_length_lt (i.val + 1) (by omega) (W.angleSLPs i) (W.hL_ang i)
+    (W.angleWires i) (W.targs i) (W.hdisj i)
 
 end QL.MLKEMn256

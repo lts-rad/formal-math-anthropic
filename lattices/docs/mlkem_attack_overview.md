@@ -630,3 +630,39 @@ The 768 and 1024 episodes use `u = 7` and `u = 9`, so their per-episode length b
 established first - mechanical but not free.
 
 Axioms of both new theorems: `propext, Classical.choice, Quot.sound`.
+
+## Iteration 25: ML-KEM-768 / 1024 episode families with proved gate bounds
+
+`MLKEMDirectLayerCircuits.lean` section 16 adds, for the two remaining NIST sets:
+
+| Object | Content |
+|---|---|
+| `MLKEM768EpisodeData` / `MLKEM1024EpisodeData` | per-episode bundles: 14 episodes, `1792·15` / `2304·15` angle rounds, 56 angle wires, disjointness |
+| `mlkem768LayerCircuitFamily` / `mlkem1024LayerCircuitFamily` | the 14 compiled episodes, indexed by tower layer `j = i.val + 1` |
+| `…_length_lt_two_pow84` | **every episode has `< 2^84` native `{H,T,X,CNOT,CCX}` gates** |
+
+Why a separate family is needed: `mlkemLayerCircuitFamily` (512) is hardwired to `1536·15` rounds,
+`j_k = 24` and `4 ≤ u ≤ 6`, and its bound `< 2^76` is only proved there. The 768/1024 episodes come from
+`mlkem768HighPrecEpisodePlaced` / `mlkem1024HighPrecEpisodePlaced`
+(`MLKEM768And1024LayerRecovery.lean:43,172`), which take **no** `I_bv`/`Ms`/`Madjs` at all - the Cayley
+layer action is intrinsic to the variant. That independently confirms the section 12 conclusion that those
+three fields are group data, not key data.
+
+Arithmetic check on feasibility of the extension: the existing 768 certified reduction
+(`mlkem768_directComplete_sub2pow256_of_placed`, `MLKEMDirectStackComplete.lean:1322`) already concludes at
+`time = space = 2^246 < 2^256` with `depth = mlkemPubKeyBitLen 3 + L_ep` under `q < 2^50`, `L_ep ≤ 2^220`,
+so a `< 2^84` per-episode bound leaves ample margin. Two differences must be handled:
+
+* that theorem's hypothesis is `Stage2SecretProjectorHit`, the rank-1 projector predicate which the
+  divisibility analysis rules out as an interface - the cube route must be used instead, via
+  `mlkem768_directFullSolver_of_filtrationListHit` (`StackComplete.lean:1819`, exists);
+* its extract is `mlkemFullExtractBoxStmt` with `K = 0`, i.e. the degenerate empty direction block. The
+  768 cube instantiation needs `mlkemFullExtractCubeStmt 3 2 ((7*7*128)*29) (7*256) (7*7*128) 2 1775`
+  (generic in `d`, so available).
+
+Remaining steps for a 768 unconditional resource certificate, in order: bank `Stmt` + episodicity at
+`(d, numBlocks, s) = (3, 29, ·)`, `hextract` from `den_mlkemFullExtractCubeStmt` at `d = 3`, an
+`hT768` numeric run (`kernel_le` on the cost formula with `C_ep` from `2^84` - the piece that cost several
+iterations at 512), then `main_uses_of_episodic_mlkem 3` + `mlkem_main_within 3`. Same for `d = 4`.
+
+Axioms: `propext, Classical.choice, Quot.sound`.
