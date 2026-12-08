@@ -912,12 +912,27 @@ def** whose three proof fields are theorems rather than inputs:
 * `angleWires` is the real `j_k = 24`-subset of the `56`-wire angle block of section 8;
 * `hdisj` is the `AncTbl != AngW` clause of `mlkemWiring_layout`.
 
-The three payload fields `I_bv`, `Ms`, `Madjs` are **placeholders** (all zero), not encodings of any
-public key. That is harmless for the resource side of the certificate - gate counts, wire counts,
-episodicity, depth, `time = space = 2^104` and `queries := 0` depend only on the shapes, all of which
-are proved for the whole family - but it means `hcover` as stated below is a claim about the
-zero-payload program, and turning it into an ML-KEM attack still requires supplying the key-derived
-matrix data (which is a mechanical encoding task) *and* discharging `hcover` (which is not).
+The three "payload" fields are NOT placeholders either, and were never key data: in this architecture
+they carry the *group* side of the layer action, and the canonical choice used by every episode theorem
+in the tree (`MLKEM512UnifiedEpisode.lean:67`, `MLKEM512LayerRecovery.lean:236`) is
+
+    I_bv    = encodeMat 5 256 15 1                       -- the identity block
+    Ms i    = mlkemLayerGenMs     5 (i.val + 1)          -- Cayley layer generator, layer i+1
+    Madjs i = mlkemLayerGenMadjs  5 (i.val + 1)          -- its star-adjoint
+
+so `mlkem512EpisodeData0` compiles the genuine doubling-tower layer action on all 14 layers, with the
+episode index `i : Fin 14` matched to tower layer `j = i.val + 1` (the only requirement in
+`val_mlkemProdLayerEpisode_ge` is `1 <= j`). These three equalities are definitionally true but not
+stated as `rfl` lemmas: normalizing `mlkemLayerGenMs` builds a Cayley layer generator, i.e. a `5 x 5`
+matrix of `NegacyclicMod 256 3329` entries, which exhausts `maxRecDepth`.
+
+What is still a placeholder: the two per-round Klein inputs `mlkem512D0Terms` and
+`mlkem512D0AngleTable` (both currently empty/zero). Those are the Gaussian angle-table read-in, i.e.
+exactly the data whose correctness is the content of `htable_eq`
+(`MLKEMDirectKlein56AndLoader.lean:90`). Until they are filled from a concrete key, `hcover` is a claim
+about a program whose state preparation ignores the key's noise angles - the public-key dependence
+enters the episode only through them. So the honest remaining split is: fill `terms`/`angleTable`
+(mechanical, key-derived, and it is what `htable_eq` formalizes), then discharge `hcover` (research).
 -/
 
 /-- Placeholder Klein term list: empty, so the "not an ancilla" side condition holds vacuously. -/
@@ -928,8 +943,9 @@ abbrev mlkem512D0Terms : Fin (1536 * 15) →
 /-- Placeholder angle table: all zero. -/
 abbrev mlkem512D0AngleTable : Fin (1536 * 15) → BitVec (7 + 14) → BitVec 56 := fun _ _ => 0
 
-/-- **The closed episode-data bundle.** -/
-def mlkem512EpisodeData0 : MLKEM512EpisodeData where
+/-- **The closed episode-data bundle.** `noncomputable` only because `encodeMat` is: the fields are
+literal definitions, not choices made by a solver. -/
+noncomputable def mlkem512EpisodeData0 : MLKEM512EpisodeData where
   angleSLPs := mlkemLayerAngleSLPs 14 (by decide) mlkem512D0Terms mlkem512D0AngleTable
   hL_ang := fun i round =>
     mlkemLayerAngleSLPs_length_le_2p30 14 (by decide) mlkem512D0Terms (fun _ => Nat.zero_le _)
@@ -943,9 +959,9 @@ def mlkem512EpisodeData0 : MLKEM512EpisodeData where
     Ne.symm ((mlkemWiring_layout 5 14 (by decide) (by decide)).2.2.2.2.2.2.2
       ⟨0, by have := mlkemLayerWires_ge_128 5 (by decide); omega⟩
       ⟨bit.val, by have := bit.2; have := mlkemLayerWires_ge_128 5 (by decide); omega⟩)
-  I_bv := 0
-  Ms := fun _ _ => 0
-  Madjs := fun _ _ => 0
+  I_bv := encodeMat 5 256 15 1
+  Ms := fun i => mlkemLayerGenMs 5 (i.val + 1) (by omega)
+  Madjs := fun i => mlkemLayerGenMadjs 5 (i.val + 1) (by omega)
 
 /-- **The sub-`2^256` certificate about the closed bundle.** The compiled 14-episode bank is now a
 specific object, so the single remaining assumption is a statement about one fixed public-key-only

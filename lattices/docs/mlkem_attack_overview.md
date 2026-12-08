@@ -389,3 +389,34 @@ program. Splitting the remaining work honestly:
   Discharging it is a search-MLWE-512 result for this circuit family.
 
 Axioms for both new objects: `propext, Classical.choice, Quot.sound`.
+
+## Iteration 17: the bundle's payload fields are real, not placeholders
+
+Correction to the iteration-16 note: `I_bv`, `Ms`, `Madjs` are **not** key-derived data and are now
+filled with the canonical values used by every episode theorem in the tree
+(`MLKEM512UnifiedEpisode.lean:67`, `MLKEM512LayerRecovery.lean:236`):
+
+```
+I_bv    = encodeMat 5 256 15 1                     -- identity block
+Ms i    = mlkemLayerGenMs     5 (i.val + 1)        -- Cayley layer generator of tower layer i+1
+Madjs i = mlkemLayerGenMadjs  5 (i.val + 1)        -- its star-adjoint
+```
+
+They encode the *group* side of the layer action, so `mlkem512EpisodeData0` now compiles the genuine
+doubling-tower layer action on all 14 layers, with episode index `i : Fin 14` matched to tower layer
+`j = i.val + 1` (the only constraint in `val_mlkemProdLayerEpisode_ge` is `1 <= j`). The def had to be
+marked `noncomputable` because `encodeMat` is; the fields are still literal definitions, not solver
+choices. The three defining equalities are true by `rfl` but are deliberately not stated as lemmas:
+normalizing `mlkemLayerGenMs` builds a `5 x 5` matrix of `NegacyclicMod 256 3329` entries and exhausts
+`maxRecDepth`.
+
+**What is genuinely still placeholder**: the two per-round Klein inputs `mlkem512D0Terms` (empty list)
+and `mlkem512D0AngleTable` (all zero), i.e. the Gaussian angle-table read-in. Public-key dependence enters
+the episode only through them, so until they are filled from a concrete key, `hcover` is a claim about a
+program whose state preparation ignores the key's noise angles. Filling them is precisely what
+`htable_eq` (`MLKEMDirectKlein56AndLoader.lean:90`) formalizes - it is the next concrete obligation, and
+`hnear` inside `val_mlkemProdLayerEpisode_ge` depends on it.
+
+Net position: `mlkem512_cube_one_hyp_D0` is a sub-`2^256` `Uses` + `Solves` certificate about one fixed
+14-episode placed bank with the real layer action; one hypothesis (`hcover`) and one data-supply task
+(`terms`/`angleTable`, plus its correctness proof) remain. Axioms: `propext, Classical.choice, Quot.sound`.
