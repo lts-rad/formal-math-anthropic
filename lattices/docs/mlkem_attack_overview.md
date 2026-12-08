@@ -413,10 +413,41 @@ normalizing `mlkemLayerGenMs` builds a `5 x 5` matrix of `NegacyclicMod 256 3329
 **What is genuinely still placeholder**: the two per-round Klein inputs `mlkem512D0Terms` (empty list)
 and `mlkem512D0AngleTable` (all zero), i.e. the Gaussian angle-table read-in. Public-key dependence enters
 the episode only through them, so until they are filled from a concrete key, `hcover` is a claim about a
-program whose state preparation ignores the key's noise angles. Filling them is precisely what
-`htable_eq` (`MLKEMDirectKlein56AndLoader.lean:90`) formalizes - it is the next concrete obligation, and
-`hnear` inside `val_mlkemProdLayerEpisode_ge` depends on it.
+program whose state preparation ignores the key's noise angles. Correction found the next iteration:
+filling them is NOT mechanical. `htable_eq` (`MLKEMDirectKlein56AndLoader.lean:139`) requires the
+conditional Klein angle `quantAngleNat 56 p round.val (readTargs targs w)` - a function of all `r*15`
+gathered target bits of `w` - to agree with a table read on a `BitVec (7 + m round)` value with
+`m round <= 14`. The equation therefore says that
+`w ↦ quantAngleNat 56 p round.val (readTargs targs w)` must FACTOR through a `<= 21`-bit read, which is a
+theorem about `p` and `terms` - Klein-sampler correctness on the recovered basis - not a definition to
+be made. This file establishes no such factorization, so `hnear` is not claimed for
+`mlkem512EpisodeData0`: that bundle certifies resources only.
 
 Net position: `mlkem512_cube_one_hyp_D0` is a sub-`2^256` `Uses` + `Solves` certificate about one fixed
 14-episode placed bank with the real layer action; one hypothesis (`hcover`) and one data-supply task
 (`terms`/`angleTable`, plus its correctness proof) remain. Axioms: `propext, Classical.choice, Quot.sound`.
+
+
+## Iteration 18: `hcover` decomposes into three obligations
+
+Inspection of `htable_eq` (`MLKEMDirectKlein56AndLoader.lean:139-143`) and `quantAngleNat`
+(`MLKEMDirectGroverRudolph.lean:134`) shows the single hypothesis of
+`mlkem512_cube_one_hyp_D0` is not one problem but three, with different owners:
+
+1. **Tower recovery / measurement support.** Instantiate `Delta : Sieve.Representation` and `K`, then
+   discharge `hhides` (the `Stab.Within`/`Near` at `epsilon_1 = 0` family) plus `hK_cur`, `hK_sub`,
+   `hK_ne`, `hrep_eq`. Gives: the measurement lands in the intended dual set with probability
+   `>= 1/2 - 2(delta + (r_k b_k) 2^-prec)` per layer (`MLKEMDirectProdLayerHSP.lean:386`), which
+   amplification (`MLKEMDirectAmplification.lean:207,271`) and bank aggregation
+   (`MLKEMDirectSampleBankAmplify.lean:356`) then raise.
+2. **Klein-sampler correctness.** `hnear` reduces to `htable_eq`, which asserts that the conditional
+   angle - a function of all `r*15` gathered target bits - is recoverable from a `7 + m round` bit
+   table read with `m round <= 14`. That holds exactly when `terms round` are the true Klein
+   coefficient vectors of the recovered basis. With the empty `terms` placeholder the equation is
+   unsatisfiable, so the closed bundle of iteration 16/17 certifies resources only.
+3. **Nearest-plane / BDD success.** Given (1) and (2), the recovered basis must be good enough that
+   Babai rounding of the target returns the secret with probability `>= 2/3` - the genuine
+   search-MLWE-512 content, and currently also the place where the zero-`vecs` degeneracy bites
+   (unique-BDD instead of list-decoding at capacity `K = J - 1 = 4`).
+
+Obstacle 2 was previously listed as mechanical; it is not. This is the corrected map.

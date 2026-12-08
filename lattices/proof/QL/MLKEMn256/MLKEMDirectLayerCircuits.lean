@@ -927,12 +927,37 @@ stated as `rfl` lemmas: normalizing `mlkemLayerGenMs` builds a Cayley layer gene
 matrix of `NegacyclicMod 256 3329` entries, which exhausts `maxRecDepth`.
 
 What is still a placeholder: the two per-round Klein inputs `mlkem512D0Terms` and
-`mlkem512D0AngleTable` (both currently empty/zero). Those are the Gaussian angle-table read-in, i.e.
-exactly the data whose correctness is the content of `htable_eq`
-(`MLKEMDirectKlein56AndLoader.lean:90`). Until they are filled from a concrete key, `hcover` is a claim
-about a program whose state preparation ignores the key's noise angles - the public-key dependence
-enters the episode only through them. So the honest remaining split is: fill `terms`/`angleTable`
-(mechanical, key-derived, and it is what `htable_eq` formalizes), then discharge `hcover` (research).
+`mlkem512D0AngleTable` (both currently empty/zero), i.e. the Gaussian angle-table read-in through which
+public-key dependence enters the episode. So `hcover` as stated here is a claim about a program whose
+state preparation ignores the key's noise angles; this bundle certifies RESOURCES only.
+
+Filling those two fields is not mechanical. `htable_eq` (`MLKEMDirectKlein56AndLoader.lean:139-143`)
+demands, for every round and every register value `w`,
+
+    (angleTable round (concatCenterPrefix (linearCenterVal (terms round) w)
+                                          (readInWires (prefixW round) w))).toNat
+      = quantAngleNat 56 p round.val (readTargs targs w)
+
+The left side sees `w` only through `BitVec (7 + m round)` with `m round <= 14` (the section 8 wire
+budget); the right side is `Nat.floor ((idealAngleRad p k x / pi) * 2^56)`
+(`MLKEMDirectGroverRudolph.lean:134`) at `x = readTargs targs w`, i.e. at all `r*15` gathered target
+bits. The equation is therefore satisfiable exactly when `terms round` are the true Klein coefficient
+vectors of the recovered basis - Klein-sampler correctness, the same recovered-basis data that
+`hK_sub` / `hK_ne` / `hrep_eq` describe. Concretely, `htable_eq` says: the map
+
+    w ↦ quantAngleNat 56 p round.val (readTargs targs w)
+
+must factor through `w ↦ concatCenterPrefix (linearCenterVal (terms round) w) (readInWires (prefixW
+round) w)`, a value of only `7 + m round <= 21` bits, whereas `readTargs targs w` gathers `r*15` bits.
+That factorization is a theorem about `p` and `terms`, not a definition to be made. With the empty
+`terms` placeholder the center component is identically zero, so the factorization would have to hold
+through the `<= 14` prefix bits alone, which is not something this file establishes; `hnear` is
+therefore NOT claimed for `mlkem512EpisodeData0`, and the bundle is certified for resources only.
+
+Net: `hcover` splits into three obligations with different owners - (1) tower recovery (`hhides`,
+`hK_cur`, `hK_sub`, `hK_ne`, `hrep_eq`), (2) Klein correctness (`terms`, `angleTable`, `htable_eq`,
+hence `hnear`), (3) nearest-plane/BDD success, which is the search-MLWE content proper and is where the
+zero-`vecs` degeneracy costs us list-decoding slack.
 -/
 
 /-- Placeholder Klein term list: empty, so the "not an ancilla" side condition holds vacuously. -/
