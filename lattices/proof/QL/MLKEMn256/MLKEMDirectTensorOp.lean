@@ -429,18 +429,19 @@ theorem circuitOperator_tensorPrepPlaced_zero (m r ν : ℕ)
     ext c; simp
   simp [hfs]
 
-/-- **Exact `circuitOperator` Semantics of `tensorCtrlActionPlaced`**:
-If `action` acts control-diagonally on `BitVec (m + r)` as
-`(circuitOperator action *ᵥ (fun u => α (lowBits m r u) * φ (highBits m r u))) u =
+/-- **Exact `circuitOperator` Semantics of `tensorCtrlActionPlaced` at a Fixed Target State `φ`**:
+If `action` acts control-diagonally on `BitVec (m + r)` at the FIXED target state `φ : BitVec r → ℂ`,
+i.e. `(circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
   α (lowBits m r u) * (A (lowBits m r u) *ᵥ φ) (highBits m r u)` for EVERY `α : BitVec m → ℂ`,
 then `tensorCtrlActionPlaced m r ν action` applies `A x` independently to ALL `ν` target blocks! -/
-theorem circuitOperator_tensorCtrlActionPlaced_mulVec (m r ν : ℕ)
+theorem circuitOperator_tensorCtrlActionPlaced_mulVec_at (m r ν : ℕ)
     (action : List (Placed (m + r) Crypto.Gate))
     (A : BitVec m → Matrix (BitVec r) (BitVec r) ℂ)
-    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
+    (φ : BitVec r → ℂ)
+    (hact : ∀ (α : BitVec m → ℂ) (u : BitVec (m + r)),
       (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
         α (lowBits m r u) * (A (lowBits m r u) *ᵥ φ) (highBits m r u))
-    (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (w : BitVec (m + ν * r)) :
+    (α : BitVec m → ℂ) (w : BitVec (m + ν * r)) :
     (circuitOperator (tensorCtrlActionPlaced m r ν action) *ᵥ
       (fun v => α (lowBits m (ν * r) v) *
         ∏ c : Fin ν, φ (blockSlice r ν (highBits m (ν * r) v) c))) w =
@@ -560,7 +561,7 @@ theorem circuitOperator_tensorCtrlActionPlaced_mulVec (m r ν : ℕ)
           have hne : c ≠ a := (Finset.mem_erase.mp hc).1
           rw [hblk_patch a c, ite_eq_right hne]
         rw [hrest]; dsimp [α']; ring
-      rw [hfun, hact α' φ, hslice_ctrl, lowBits_glue, highBits_glue]
+      rw [hfun, hact α', hslice_ctrl, lowBits_glue, highBits_glue]
       dsimp [α']
       rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ a)]
       have ha_in : a ∈ tl ++ [a] := by simp
@@ -579,6 +580,25 @@ theorem circuitOperator_tensorCtrlActionPlaced_mulVec (m r ν : ℕ)
   unfold tensorCtrlActionPlaced
   rw [hfin]
   simp
+
+/-- **Exact `circuitOperator` Semantics of `tensorCtrlActionPlaced`**:
+If `action` acts control-diagonally on `BitVec (m + r)` as
+`(circuitOperator action *ᵥ (fun u => α (lowBits m r u) * φ (highBits m r u))) u =
+  α (lowBits m r u) * (A (lowBits m r u) *ᵥ φ) (highBits m r u)` for EVERY `α : BitVec m → ℂ`,
+then `tensorCtrlActionPlaced m r ν action` applies `A x` independently to ALL `ν` target blocks! -/
+theorem circuitOperator_tensorCtrlActionPlaced_mulVec (m r ν : ℕ)
+    (action : List (Placed (m + r) Crypto.Gate))
+    (A : BitVec m → Matrix (BitVec r) (BitVec r) ℂ)
+    (hact : ∀ (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (u : BitVec (m + r)),
+      (circuitOperator action *ᵥ (fun v => α (lowBits m r v) * φ (highBits m r v))) u =
+        α (lowBits m r u) * (A (lowBits m r u) *ᵥ φ) (highBits m r u))
+    (α : BitVec m → ℂ) (φ : BitVec r → ℂ) (w : BitVec (m + ν * r)) :
+    (circuitOperator (tensorCtrlActionPlaced m r ν action) *ᵥ
+      (fun v => α (lowBits m (ν * r) v) *
+        ∏ c : Fin ν, φ (blockSlice r ν (highBits m (ν * r) v) c))) w =
+    α (lowBits m (ν * r) w) *
+      ∏ c : Fin ν, (A (lowBits m (ν * r) w) *ᵥ φ) (blockSlice r ν (highBits m (ν * r) w) c) :=
+  circuitOperator_tensorCtrlActionPlaced_mulVec_at m r ν action A φ (fun α' u => hact α' φ u) α w
 
 end QL.MLKEMn256
 

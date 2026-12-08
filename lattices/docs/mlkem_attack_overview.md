@@ -28,7 +28,6 @@
 | **Bignum-Free DAG Bounder & Depth Engine** | Per-tier `Monomial.room := 256` length caps, all 6 compositional `SubstLe` combinators, bignum-free `LogPolLe`/`LogSubstLe` (`Factor.lead < 2^16`), call-by-need `whnfCBN` + 13 `rfl` `.xdata` shortcuts + log-scale depth boundary theorems, and native-compiled `PolEvalMeta` (`prove_smallJ_depth`, `prove_smallJ_nat_pow_pair`) | `SmallJ/Tight.lean`, `SmallJ/LogTight.lean`, `SmallJ/DepthCore.lean`, `SmallJ/DepthBoundaries.lean`, `SmallJ/PolEval.lean` (+ `SmallJ/Caps..Summary`) | **Proved** (0 `sorry`, `lake build` green); single-pass `prove_smallJ_nat_pow_pair` walks all 104k `polNodes` in ~`12.5 s` with zero GMP bignums |
 | **Final Assembly** | Kernel-verified closed-power `2 ^ (2^C · 64)` `Uses` literals in `Minimal.MLKEMLike.keyRecovery` for ML-KEM-512 / 768 / 1024 | `MLKEMSmallJDepthBound.lean`, `SmallJ/ABounds.lean`, `MLKEMSmallJConcreteExp.lean`, `Solution/MLKEMConcrete.lean` | **In progress (~90%)** — *Proved*: `Solution/MLKEMConcrete.lean` passes `comparator` + `nanoda` with symbolic `#named` exponent; full `LogTight`/`DepthCore`/`DepthBoundaries`/`PolEval`/`ExpBridge` stack builds with 0 `sorry`. *Running in Lean kernel (`-M 32GB`, ~90%)*: `MLKEMSmallJDepthBound.lean` (`treeDepth ≤ D`) and `SmallJ/ABounds.lean` (`A₁ ≤ 2^E₁, A₂ ≤ 2^E₂`). *Ready for instantiation*: plug `(D, E₁, E₂)` into `MLKEMSmallJConcreteExp.lean` (`ExpBridge`) → `2^C` `Uses` literals → `comparator` + `nanoda` |
 
-## Concrete Exponent Concretization Notes
 ## Concretization roadmap (data flow + status)
 ### Verified end-to-end bounding chain (`MLKEMSmallJPolChainTest.lean`)
 
@@ -185,3 +184,208 @@ interpreter re-traverses the 5,099-node `QL.Named` DAG without memoized sharing.
 ```bash
 rsvg-convert -z 2 -o docs/mlkem_attack_diagram.png docs/mlkem_attack_diagram.svg
 ```
+
+## The below-`2^256` direct lane (`MLKEMDirectLayerCircuits` + `MLKEMDirectFiltrationBridge`)
+
+**Status: one hypothesis remains. There is no unconditional attack bound in this lane.**
+
+### Closed facts (kernel-checked, 0 `sorry`, axioms `[propext, Classical.choice, Quot.sound]`)
+
+| Object | Where | Content |
+|---|---|---|
+| `mlkemLayerCircuitFamily` | `MLKEMDirectLayerCircuits.lean:85` | the 14 doubling-tower layer episodes as a *definition* (`Fin 14 → List (Placed (mlkemLayerWires 5) Crypto.Gate)`); previously an unbound `circuits` binder in every end-to-end theorem |
+| `mlkemLayerCircuitFamily_length_lt_two_pow76` | `:102` | `< 2^76` native gates per episode |
+| `mlkemStage2BankMeasBits` | `:137` | bank measurement width `14·(5·5·128·28·(2·2+1)²·128)`; identical to the classical extract's input width at `R_bank = (5·5·128)·28 = 89600`, so bank and classical stage compose with no re-chunking |
+| `mlkem512_placedBank_cube_extract` | `:234` | the placed bank fed to the cube route with `extract`, `extractFn`, `hextract` supplied |
+| `mlkem512_cubeClassical_runtime_le` | `:270` | classical half (`stage2 = .skip`, `K = 4` extract): `overhead + (Prog.wt 256 + Prog.wt 2) + cost ≤ 2^66`, by `kernel_le` on the closed term (the `K = 0` baseline in `MLKEMDirectExtractCost.lean:316` gives `≤ 2^65`) |
+| `mlkem512_cubeSolver_runtime_le_of_bank` | `:290` | `2^66 + C_s2` reduction: any bank whose overhead+cost at the stub environment is `≤ C_s2` bounds the composed solver |
+| `mlkem512_placedBank_cube_hT` | `:328` | **the runtime bound is discharged**: the composed solver is `≤ 2^104`, with no cost hypothesis, from `multiLayerBankStage2Stmt_of_sampleBankBlocks_runtime_le` + `compileLoadedPlacedEpisode_overhead_and_cost_le` (`C_ep ≤ 2^81` given `length ≤ 2^76`, `N < 2^50`) |
+| `mlkem512_placedBank_cube_one_hyp` | `:390` | the certificate as a function of **one** argument |
+| `mlkem512_cube_time_lt_two_pow256`, `…_depth_lt_two_pow256` | `:405`, `:409` | `2^104 < 2^256` and `mlkemPubKeyBitLen 2 + 2^76 < 2^256`, both `by decide` on `[propext]` alone |
+| `TernaryCube`, `filtrationCentre`, `filtrationVecs` | `MLKEMDirectFiltrationBridge.lean:77,189,198` | the ternary cube about the Babai centre of the recovered basis, with named accessors for the post-processor's data |
+| `stage2FiltrationListHit_of_cover` | `:214` | secret ∈ cube + the two box checks ⇒ `Stage2FiltrationListHit` — replaces a word-level hit predicate with a lattice containment |
+| `cubeHit_le_filtrationListHit_indicator_512` | `:387` | pointwise transfer, at any bank width, so a cover success bound becomes the success hypothesis |
+| `mkStage34TupleCubeProc` (+ den) | `:425,444` | six-register pack with the **direction-block width as a parameter**; the shipped `mkStage34TupleProc` fixes `vecs : vec (0·(d·256))`, which is why no `extract` could realize the cube interface |
+| `stage3ProjectorsToTupleCubeProc` (+ den) | `:485,508` | projector split → candidate extraction → box selection → pack, at width `K` |
+| `mlkemFullExtractCubeProc/Stmt/Fn` + `den_mlkemFullExtractCubeStmt` | `:551,573,587,610` | the complete classical extract at list level `K`: public-key parse → 14-layer RREF → generator extraction → projector split → box selection → tuple pack, existential-free denotation, all numeric side conditions by `decide` |
+
+The conclusion of the one-hypothesis theorem is
+
+```
+∃ program Q, Prog.Uses (keyRecovery ⟨2,3,2,10,4⟩ 256 3329).ar.withCoin [256,2]
+    { time := 2^104, qubits := Q, space := 2^104, queries := 0,
+      depth := mlkemPubKeyBitLen 2 + 2^76 } Option.isSome
+  ∧ program.SolvesAllInstancesButFraction (keyRecovery ⟨2,3,2,10,4⟩ 256 3329) [256,2]
+        (2^104) (2^(-(256:ℝ)/2^6))
+```
+
+### The single remaining hypothesis
+
+`hstage2_filt`: for every key satisfying `MLWE.Decodable 1 (1311/1000) (√1785)` and
+`UniqueAtBall512`, that `2/3 ≤ Pr[Stage2FiltrationListHit 1 4 1785 1 1 mlkemStage2BankMeasBits
+extractFn key meas]`, over the bank assembled from *those* 14 circuits. Not established here.
+`stage2FiltrationListHit_of_cover` shows what would suffice:
+`keySecretWords key ∈ TernaryCube centre vecs`. Two things stand in the way:
+
+1. **The direction block is currently written zero.** `mkStage34Tuple` sets `vecs := fun _ => 0`
+   for every `K`, so the `3^4` list is 81 copies of the centre and `hstage2_filt` is equivalent to
+   box-verifier success. Widening the block makes the interface realizable; filling it with distinct
+   recovered directions is in progress in `MLKEMTowerBypassAndCube.lean`. Note the structural
+   constraint found while trying: `extractCandsFromProjectorsProc d cap ps cands` needs
+   `ps : vec (cap·m·m)` with the *same* `cap`, and the DSL rejects cross-length index reads, so a
+   non-degenerate block requires a second `splitProjLoopCleanProc` run at `K` slots.
+2. **The cover statement itself is open** — equivalently, whether the recovered sublattice has
+   index `≤ 3^(J-1)` in the hidden lattice with `±1` coset representatives. Per-layer progress for
+   these same circuits exists as `val_mlkemProdLayerEpisode_ge`
+   (`MLKEMDirectProdLayerHSP.lean:386`), whose hypotheses (`hhides`, `hnear`, `hrep_eq`, `hK_sub`,
+   `hK_ne`) are instantiation obligations rather than unknown-circuit promises; `hhides` and the
+   `ε₁ = 0` `Stab.Within` are discharged in `MLKEMDoubling4LevelTower.lean` Part 3, and the `≤ 2^30`
+   gate bound and `2^-36` accuracy for the concrete `kleinAngleSLP` in
+   `MLKEMDirectKlein56AndLoader.lean` Parts 1-2.
+
+### What this lane does not assume
+
+No hardness assumption; no probabilistic or "best published estimate" premise; no `ShareCommon` or
+`HashMap` model; no Weyl-lift or `dimV ≥ 2^440` tower (no such bound exists anywhere in the tree —
+`dimV` appears only in `P01`'s `Three.*` descent axioms); and not the classical "orthogonal direct
+summand" divisibility heuristic. On the objects actually used here that heuristic is not even
+well-formed: `mlkemKannanGenQuery`'s `L` is an `AddSubgroup (Fin D → ZMod 3329)`
+(`MLKEMn256/DoublingCongruenceTower.lean:286`), so `3329·e_i = 0` and the divisibility step never
+starts; the design is a doubling/congruence tower (`kap q.Rsq = 15`, `3329 - 1 = 3328 = 13·2^8`),
+which that argument does not address. Whether a `ℤ`-lifted version of the obstruction bites the
+integer/fixed-point post-processor is an open, checkable question and is assumed in neither
+direction.
+
+### Two corrections to be on guard against
+
+- **`679487` is not a lower bound.** It is an additive constant inside the *upper* bound
+  `L = 25·(D + (2D+8).size + 2) + (E₁+E₂+D+(2D+8).size+115).size + 679487` in
+  `SmallJ/ExpBridge.lean:33`. The tree proves **no** lower bound on `smallJKeyFinderExponent`, so no
+  time lower bound for the small-`J` named program follows from it, and claims of the form
+  "that route costs at least `2^43487168`" are unsupported. What that lane actually has is
+  unconditional *upper* bounds of shape `2^(2^C · 64)` whose final cap `C` awaits the
+  `treeDepth ≤ 10^9` and accumulator-bit obligations.
+- **`2^104 / 2^105 / 2^106` and `2^245` in `MLKEMDirectStackComplete.lean` are conditional
+  reductions.** They are implications whose hypothesis is a recovery-probability statement, not
+  results about ML-KEM, and no numeral from either lane appears in `Solution/MLKEMConcrete.lean`,
+  which must carry an unconditional proof.
+
+## Iteration 13: the certificate's side conditions are theorems, not assumptions
+
+The `2^104` cube certificate is currently stated with three arguments: the Babai-rounding hypothesis
+plus the verifier's two box checks (`hsmall`, `hresid`). Those two box checks are unconditional facts
+about any ML-KEM key, because the centered-binomial sampler bounds every secret and noise coefficient
+by `3 = eta_1`:
+
+| Fact | Where |
+|---|---|
+| `(-3 <= key.s i j <= 3) && (-3 <= key.e i j <= 3)` from `eta_1 <= 3`, no decodability needed | `MLKEMFilterVerify.lean:62` `mlkem_keyCoins_s_e_bounds` |
+| `absSmallWord` of such a word is its absolute value | `MLKEMCheckCandDen.lean:44` `absSmallWord_ofInt` |
+| `checkResidualInt` on the true secret returns the noise coefficient exactly | `MLKEMDirectGoodKeysBridge.lean:1467` `checkResidualInt_keySecretWords_natAbs` |
+| the parsed blocks are the key's own `A` and `t` | `MLKEMDirectUniqueCheck.lean:153,160` with `parsedAFlat_eq_keyAMat`, `parsedTOfPk_eq_keyTVec` (`MLKEMDirectGoodKeysBridge.lean:1426,1443`) |
+| packaged for this instance: coordinate box check, residual box check | `MLKEMDirectLayerCircuits.lean:755,767` |
+| generic form: a cover with a zero direction block yields `Stage2FiltrationListHit` from those two facts alone | `MLKEMDirectFiltrationBridge.lean`, section 10, `stage34_cube_hit_of_zeroVecs_cover` |
+| generic pointwise indicator transfer consuming only those two facts | `MLKEMDirectFiltrationBridge.lean`, `cubeHit_le_indicator_of_secretBox` (compiles with the extract function generic) |
+
+Together with `mlkem512CubeVecs_eq_zero` (`MLKEMDirectLayerCircuits.lean:672`) and
+`mem_TernaryCube_zeroVecs_iff`, a *successful cover measurement* already forces the Babai centre to be
+the secret, so for that measurement the box checks hold. Mathematically the hypothesis list is there-
+fore exactly one item long.
+
+RESOLVED THE NEXT ITERATION - see "Iteration 15" below: the certificate now has exactly one
+hypothesis. What had kept `hsmall`/`hresid` as explicit arguments was an elaboration-
+cost problem, not a mathematical one: relating the named predicate `mlkem512HitPred key meas` to the raw
+`Stage2FiltrationListHit ... mlkem512CubeExtractFn ...` forces `whnf` of the concrete extract function,
+whose `basis` field is typed by the recovered tuple's `vecs`, and normalizing that symbolically runs the
+compiled projector/accumulator pipeline (it exceeds `maxHeartbeats 6000000` and, at file-wide heartbeats
+of 6000000, `lean` dies with `memory_exception` past `-M 8192`). The obstruction is recorded in
+`MLKEMDirectLayerCircuits.lean`, section 10.1. Candidate repairs, all representation-level and
+independent of the Babai hypothesis: state the certificate against the raw predicate rather than a named
+`def`; or mark `filtrationVecs`/`filtrationCentre` `@[reducible]`/`@[macroInline]` so that matching does
+not need to normalize their bodies; or carry `vecs`/`centre` as explicit structure fields of the
+certificate's argument bundle so no projection of a compiled-statement denotation is ever whnf'd.
+
+Method note for this tree: a `lake env lean` run that prints nothing is not evidence of success. The
+last two declarations here were killed by `memory_exception` (exit 134) and by the OOM killer (exit 137)
+with no diagnostic on stdout. Always check the exit code; per-declaration
+`set_option maxHeartbeats 6000000 in` (placed before the docstring) instead of raising the file-wide cap,
+otherwise unrelated declarations that used to fail fast become memory bombs.
+
+
+## Iteration 15: the certificate has exactly one hypothesis
+
+The two verifier box checks are discharged rather than assumed. The shipped artifact is
+
+```
+mlkem512_placedBank_cube_one_hyp_of_coverProb      (MLKEMDirectLayerCircuits.lean)
+```
+
+whose single assumption is: for every decodable, uniquely-decodable ML-KEM-512 key, the 14 compiled
+episodes make the classical post-processor's **Babai nearest-plane rounding of the target in the
+recovered basis return the secret**, with probability `>= 2/3`. Its conclusion is unchanged:
+`time = space = 2^104 < 2^256`, `depth = mlkemPubKeyBitLen 2 + 2^76 < 2^256`, `queries := 0`,
+`SolvesAllInstancesButFraction … (2^(-(256:R)/2^6))`. Axioms: `propext, Classical.choice, Quot.sound`.
+
+Supporting chain, all verified:
+
+| Object | Content |
+|---|---|
+| `mlkem512AbsSmall_keySecretWords`, `mlkem512Residual_keySecretWords` | the two box checks as theorems about every key, no decodability hypothesis |
+| `cubeHit_le_indicator_of_secretBox` (`MLKEMDirectFiltrationBridge.lean`) | generic raw-predicate transfer: cover indicator <= hit indicator, box checks derived internally |
+| `mlkem512Cover_le_hit_raw`, `mlkem512Cover_le_hit_pointwise` | instantiation at the concrete extract function |
+| `mlkem512PlacedBankProb_cover_le_hit_free` | `Prob cover <= Prob hit`, no side conditions |
+
+**The real cause of the blowup was elaboration direction, not size.** Checking a fully applied
+bridge-lemma term against the goal (`theorem foo := bridge_lemma … mlkem512CubeExtractFn …`) exceeds
+6M heartbeats in `whnf`; the identical statement proved by `apply bridge_lemma … ` followed by three
+`exact`s elaborates immediately, because `apply` unifies the syntactically identical conclusion without
+normalizing the concrete extract function's projections. Refuted explanations: `Decidable`-instance
+synthesis (pinning `Classical.propDecidable` changes nothing), our named predicates (the fully raw
+statement fails the same way), and `FiltrationExtractFn` instance construction (it is an `abbrev` for
+the six-tuple function type, `MLKEMDirectFiltrationBridge.lean:137`). This file's rule: always use the
+`apply` idiom for `FiltrationExtractFn`-parameterized lemmas.
+
+**Two negative results, recorded because they close off routes.**
+
+1. `smallJKeyFinderExponent` does not normalize: importing `QL.Named.MLKEMSmallJ` and evaluating
+   `Nat.log2 smallJKeyFinderExponent` exceeded 1200 s at `-M 12000`. So neither
+   `2 ^ (smallJKeyFinderExponent * 8 ^ 2) < 2 ^ 256` nor its negation `4 <= smallJKeyFinderExponent`
+   is reachable by `decide`. The size of the unconditional lane's exponent is currently uncertifiable
+   in either direction, by cost rather than mathematics.
+2. The wired challenge imposes **no** `2^256` bound: `ResourceBoundedMLKEMKeyRecovery`
+   (`PaperDefs/P01/MLKEMConcrete.lean:26-31`) existentially quantifies `T Q S` and demands only
+   `queries := 0` plus the fraction bound, and `Solution/MLKEMConcrete.lean` already satisfies it
+   unconditionally (`708ec90`, comparator + nanoda verified) via `smallJKeyFinder`. So "below
+   `2^256`" is a self-imposed strengthening, and reaching it in wired form requires the single
+   hypothesis above to be discharged - i.e. a search-MLWE-512 break for this circuit family, which is
+   a research result rather than a formalization task.
+
+## Iteration 16: the bundle is a closed named object
+
+`mlkem512EpisodeData0 : MLKEM512EpisodeData` (`MLKEMDirectLayerCircuits.lean`, section 11) is a
+**computable closed term** (no `noncomputable`, no choice): `#print` shows literal field values. Its
+three proof fields are theorems rather than caller inputs:
+
+| Field | Supplied by |
+|---|---|
+| `angleSLPs` | the section 8 family `mlkemLayerAngleSLPs 14 …`, i.e. real `kleinAngleSLP` circuits on the named wire layout |
+| `hL_ang` | `mlkemLayerAngleSLPs_length_le_2p30`, itself from `kleinAngleSLP_j56_length_lt_2p30` |
+| `angleWires` | the `j_k = 24` sub-block of the 56-wire angle block `mlkemAngW` |
+| `hdisj` | the `AncTbl != AngW` clause of `mlkemWiring_layout` |
+
+Consequently `mlkem512_cube_one_hyp_D0` states the sub-`2^256` certificate about **one fixed procedure**
+instead of "for every bundle": a single 14-episode placed bank built from closed circuits, with
+`time = space = 2^104 < 2^256`, `depth = mlkemPubKeyBitLen 2 + 2^76 < 2^256`, `queries := 0`.
+
+The three payload fields `I_bv`, `Ms`, `Madjs` are still all-zero placeholders, not encodings of any
+public key. That does not affect the resource half of the certificate - every gate/wire/depth/episodicity
+bound is proved uniformly over the payload - but it means `hcover` is now a claim about the zero-payload
+program. Splitting the remaining work honestly:
+
+* **mechanical, still open**: fill `I_bv`, `Ms`, `Madjs` with the pk-derived matrix/adjugate encodings
+  (an encoding task against `matMulRect64` / `writeIdMat64` layouts), plus the real per-round Klein
+  `terms` and `angleTable` in place of the two `abbrev` placeholders;
+* **not mechanical, still open**: `hcover` itself, i.e. the Babai/unique-BDD success statement.
+  Discharging it is a search-MLWE-512 result for this circuit family.
+
+Axioms for both new objects: `propext, Classical.choice, Quot.sound`.
