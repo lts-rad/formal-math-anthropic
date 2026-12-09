@@ -687,6 +687,22 @@ structure LogPolPairLe (x : (BinaryTree × Pol) × Pol) (s : LogSummary) : Prop 
   p12 : LogPolLe x.1.2 s
   p2 : LogPolLe x.2 s
 
+/-- Split opaque-head wrapper for `LogPolLe x.1.2 s1 ∧ LogPolLe x.2 s2` keeping the runtime
+summary `s1` completely separate from the size-bound summary `s2` (so runtime blowups never
+pollute `.2` across `Ctx.Unary.ext` stacks). -/
+structure LogPolPair2Le (x : (BinaryTree × Pol) × Pol) (s1 s2 : LogSummary) : Prop where
+  p12 : LogPolLe x.1.2 s1
+  p2 : LogPolLe x.2 s2
+
+theorem LogPolPair2Le.toPairLe {x : (BinaryTree × Pol) × Pol} {s1 s2 : LogSummary}
+    (h : LogPolPair2Le x s1 s2) : LogPolPairLe x (LogSummary.max s1 s2) :=
+  ⟨h.p12.mono (le_fastMax_left _ _) (le_fastMax_left _ _) (le_fastMax_left _ _) (le_fastMax_left _ _) (le_fastMax_left _ _),
+   h.p2.mono (le_fastMax_right _ _) (le_fastMax_right _ _) (le_fastMax_right _ _) (le_fastMax_right _ _) (le_fastMax_right _ _)⟩
+
+theorem LogPolPair2Le.ofPairLe {x : (BinaryTree × Pol) × Pol} {s : LogSummary}
+    (h : LogPolPairLe x s) : LogPolPair2Le x s s :=
+  ⟨h.p12, h.p2⟩
+
 /-- Opaque-head wrapper for `treeDepth x.1.1 ≤ d` so Lean's kernel `isDefEq` matches
 `TreeDepthOf x d` at the head before projecting `x.1.1`. -/
 structure TreeDepthOf (x : (BinaryTree × Pol) × Pol) (d : ℕ) : Prop where
@@ -821,6 +837,11 @@ theorem logPolPair_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol} 
     ∀ q, LogPolLe q ls → LogPolPairLe (h₁ q) sOut :=
   heq ▸ hh
 
+theorem logPolPair2_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol} {ls s1 s2 : LogSummary}
+    (heq : h₁ = h₂) (hh : ∀ q, LogPolLe q ls → LogPolPair2Le (h₂ q) s1 s2) :
+    ∀ q, LogPolLe q ls → LogPolPair2Le (h₁ q) s1 s2 :=
+  heq ▸ hh
+
 theorem treeDepthOf_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol} {ls : LogSummary} {dOut : ℕ}
     (heq : h₁ = h₂) (hh : ∀ q, LogPolLe q ls → TreeDepthOf (h₂ q) dOut) :
     ∀ q, LogPolLe q ls → TreeDepthOf (h₁ q) dOut :=
@@ -828,6 +849,10 @@ theorem treeDepthOf_unary_of_eq {h₁ h₂ : Pol → (BinaryTree × Pol) × Pol}
 
 theorem logPolPair_of_eq {x y : (BinaryTree × Pol) × Pol} {s : LogSummary}
     (heq : x = y) (h : LogPolPairLe y s) : LogPolPairLe x s :=
+  heq ▸ h
+
+theorem logPolPair2_of_eq {x y : (BinaryTree × Pol) × Pol} {s1 s2 : LogSummary}
+    (heq : x = y) (h : LogPolPair2Le y s1 s2) : LogPolPair2Le x s1 s2 :=
   heq ▸ h
 
 theorem logPol_of_eq {p q : Pol} {s : LogSummary}
@@ -854,6 +879,12 @@ theorem LogPolPairLe.p12_proj (x : (BinaryTree × Pol) × Pol) {s : LogSummary}
 
 theorem LogPolPairLe.p2_proj (x : (BinaryTree × Pol) × Pol) {s : LogSummary}
     (h : LogPolPairLe x s) : LogPolLe (proj2 x) s := h.p2
+
+theorem LogPolPair2Le.p12_proj (x : (BinaryTree × Pol) × Pol) {s1 s2 : LogSummary}
+    (h : LogPolPair2Le x s1 s2) : LogPolLe (proj12 x) s1 := h.p12
+
+theorem LogPolPair2Le.p2_proj (x : (BinaryTree × Pol) × Pol) {s1 s2 : LogSummary}
+    (h : LogPolPair2Le x s1 s2) : LogPolLe (proj2 x) s2 := h.p2
 
 theorem td_proj11_of_fst11 (x : (BinaryTree × Pol) × Pol) {d : ℕ}
     (h : treeDepth x.1.1 ≤ d) : treeDepth (proj11 x) ≤ d := h

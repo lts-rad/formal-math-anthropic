@@ -489,6 +489,128 @@ from the projector buffer `ps` produced by `splitProjLoopCleanProc`. -/
   mlkemSelectValidCandProc d cap R A_mat t_vec cands best
   mkStage34TupleProc d best gf2_in Q P B0 target vecs
 
+/-! ## 4. Scale-Invariant & Lifted-Dimension Restriction-Aware Column-Ratio Extraction -/
+
+/-- Restriction-aware column-ratio secret extractor on an arbitrary lifted dimension `M`:
+given a coordinate restriction `rowIdx : Fin (d * 256) → Fin M` and Kannan column `col0 : Fin M`,
+recovers each secret coordinate via `signedRoundSmallSpec P[rowIdx i, col0] P[col0, col0]`.
+Because `signedRoundSmallSpec` tests the ratio `P[rowIdx i, col0] / P[col0, col0]`, any uniform
+positive `2^B` fixed-point scaling cancels identically (for `B = 24`, `dnat = P[col0, col0]`
+lies in `(0, 2^59)` with over 30 bits of headroom). -/
+@[expose] def extractColRatioLiftedSpec (d M : ℕ)
+    (rowIdx : Fin (d * 256) → Fin M) (col0 : Fin M)
+    (P : Fin (M * M) → Crypto.Word) : Fin (d * 256) → Crypto.Word :=
+  let denom := P (finProdFinEquiv (col0, col0))
+  fun i => signedRoundSmallSpec (P (finProdFinEquiv (rowIdx i, col0))) denom
+
+/-- Scale-invariant alias for `extractColRatioLiftedSpec`. -/
+abbrev extractColRatioScaled := extractColRatioLiftedSpec
+
+/-- At `M = (2*d+1)*256`, `rowIdx i = i`, `col0 = 2*d*256`, `extractColRatioLiftedSpec`
+specializes to `extractColRatioSpec d` identically. -/
+theorem extractColRatioLiftedSpec_eq_extractColRatioSpec (d : ℕ)
+    (P : Fin (((2 * d + 1) * 256) * ((2 * d + 1) * 256)) → Crypto.Word) :
+    extractColRatioLiftedSpec d ((2 * d + 1) * 256)
+      (fun i => ⟨i.val, by nlinarith [i.isLt]⟩)
+      ⟨2 * d * 256, by nlinarith⟩ P =
+    extractColRatioSpec d P := by
+  funext i
+  unfold extractColRatioLiftedSpec extractColRatioSpec
+  have h1 : finProdFinEquiv
+      ((⟨i.val, by nlinarith [i.isLt]⟩ : Fin ((2 * d + 1) * 256)),
+       (⟨2 * d * 256, by nlinarith⟩ : Fin ((2 * d + 1) * 256))) =
+      ⟨i.val * ((2 * d + 1) * 256) + 2 * d * 256, by nlinarith [i.isLt]⟩ := by
+    apply Fin.ext
+    change 2 * d * 256 + ((2 * d + 1) * 256) * i.val = i.val * ((2 * d + 1) * 256) + 2 * d * 256
+    ring
+  have h2 : finProdFinEquiv
+      ((⟨2 * d * 256, by nlinarith⟩ : Fin ((2 * d + 1) * 256)),
+       (⟨2 * d * 256, by nlinarith⟩ : Fin ((2 * d + 1) * 256))) =
+      ⟨(2 * d * 256) * ((2 * d + 1) * 256) + 2 * d * 256, by nlinarith⟩ := by
+    apply Fin.ext
+    change 2 * d * 256 + ((2 * d + 1) * 256) * (2 * d * 256) =
+      (2 * d * 256) * ((2 * d + 1) * 256) + 2 * d * 256
+    ring
+  dsimp only
+  rw [h1, h2]
+
+/-- **Scale-Invariant Rational Recovery Theorem (`extractColRatioLiftedSpec`)**:
+If `P : Fin (M * M) → Crypto.Word` encodes a `B`-bit scaled rational matrix
+`P_rat := wordsToRatMatScaled M B P` whose Kannan diagonal word equals `BitVec.ofNat wordBits dnat`
+(`0 < dnat < 2^59`) and whose restricted column satisfies
+`2 * |P_rat (rowIdx i) col0 - s i * P_rat col0 col0| < P_rat col0 col0` for `-3 ≤ s i ≤ 3`,
+then the `2^B` scaling cancels completely and `extractColRatioLiftedSpec d M rowIdx col0 P`
+recovers `fun i => BitVec.ofInt wordBits (s i)` identically! -/
+theorem extractColRatioLiftedSpec_of_scaled_rank1_projector (d M B : ℕ)
+    (rowIdx : Fin (d * 256) → Fin M) (col0 : Fin M)
+    (P : Fin (M * M) → Crypto.Word)
+    (s : Fin (d * 256) → ℤ)
+    (hs_lo : ∀ i, -3 ≤ s i) (hs_hi : ∀ i, s i ≤ 3)
+    (dnat : ℕ) (hd_pos : 0 < dnat) (hd_lt : dnat < 2 ^ 59)
+    (hden : P (finProdFinEquiv (col0, col0)) = BitVec.ofNat wordBits dnat)
+    (hcol : ∀ i : Fin (d * 256),
+      2 * |wordsToRatMatScaled M B P (rowIdx i) col0 -
+        (s i : ℚ) * wordsToRatMatScaled M B P col0 col0| <
+        wordsToRatMatScaled M B P col0 col0) :
+    extractColRatioLiftedSpec d M rowIdx col0 P = fun i => BitVec.ofInt wordBits (s i) := by
+  have hpow_pos : (0 : ℚ) < (2 ^ B : ℚ) := by positivity
+  have hd_toInt : (BitVec.ofNat wordBits dnat).toInt = (dnat : ℤ) := by
+    rw [BitVec.toInt_eq_toNat_cond]
+    have hlt64 : dnat < 2 ^ 64 := by omega
+    have hlt63 : 2 * dnat < 2 ^ 64 := by omega
+    simp only [BitVec.toNat_ofNat, wordBits, Nat.mod_eq_of_lt hlt64, hlt63, ↓reduceIte]
+  funext i
+  unfold extractColRatioLiftedSpec
+  set inum : ℤ := (P (finProdFinEquiv (rowIdx i, col0))).toInt
+  have hP_i : P (finProdFinEquiv (rowIdx i, col0)) = BitVec.ofInt wordBits inum :=
+    BitVec.ofInt_toInt.symm
+  have hrat := hcol i
+  simp only [wordsToRatMatScaled, hden, hd_toInt, Int.cast_natCast] at hrat
+  have hnear_rat : 2 * |(inum : ℚ) - (s i : ℚ) * (dnat : ℚ)| < (dnat : ℚ) := by
+    have h1 : ((P (finProdFinEquiv (rowIdx i, col0))).toInt : ℚ) / (2 ^ B : ℚ) -
+        (s i : ℚ) * ((dnat : ℚ) / (2 ^ B : ℚ)) =
+        ((inum : ℚ) - (s i : ℚ) * (dnat : ℚ)) / (2 ^ B : ℚ) := by
+      dsimp only [inum]; ring
+    rw [h1, abs_div, abs_of_pos hpow_pos] at hrat
+    have hmul := mul_lt_mul_of_pos_right hrat hpow_pos
+    have hpow_ne : (2 ^ B : ℚ) ≠ 0 := ne_of_gt hpow_pos
+    field_simp [hpow_ne] at hmul
+    linarith
+  have hnear : 2 * |inum - s i * (dnat : ℤ)| < (dnat : ℤ) := by
+    exact_mod_cast hnear_rat
+  rw [hden, hP_i]
+  exact signedRoundSmallSpec_exact (hs_lo i) (hs_hi i) hd_pos hd_lt hnear
+
+/-- Scale-invariant specialization to the standard `M = (2*d+1)*256` `extractColRatioSpec d`:
+scaling `P` by `2^B` cancels identically in `extractColRatioSpec d P`. -/
+theorem extractColRatioSpec_of_scaled_rank1_projector (d B : ℕ)
+    (P : Fin (((2 * d + 1) * 256) * ((2 * d + 1) * 256)) → Crypto.Word)
+    (s : Fin (d * 256) → ℤ)
+    (hs_lo : ∀ i, -3 ≤ s i) (hs_hi : ∀ i, s i ≤ 3)
+    (dnat : ℕ) (hd_pos : 0 < dnat) (hd_lt : dnat < 2 ^ 59)
+    (hden : P ⟨(2 * d * 256) * ((2 * d + 1) * 256) + 2 * d * 256, by nlinarith⟩ =
+      BitVec.ofNat wordBits dnat)
+    (hcol : ∀ i : Fin (d * 256),
+      2 * |wordsToRatMatScaled ((2 * d + 1) * 256) B P ⟨i.val, by nlinarith [i.isLt]⟩
+            ⟨2 * d * 256, by nlinarith⟩ -
+        (s i : ℚ) * wordsToRatMatScaled ((2 * d + 1) * 256) B P
+            ⟨2 * d * 256, by nlinarith⟩ ⟨2 * d * 256, by nlinarith⟩| <
+        wordsToRatMatScaled ((2 * d + 1) * 256) B P
+          ⟨2 * d * 256, by nlinarith⟩ ⟨2 * d * 256, by nlinarith⟩) :
+    extractColRatioSpec d P = fun i => BitVec.ofInt wordBits (s i) := by
+  rw [← extractColRatioLiftedSpec_eq_extractColRatioSpec d P]
+  have hden' : P (finProdFinEquiv (⟨2 * d * 256, by nlinarith⟩, ⟨2 * d * 256, by nlinarith⟩)) =
+      BitVec.ofNat wordBits dnat := by
+    have hidx : finProdFinEquiv
+        ((⟨2 * d * 256, by nlinarith⟩ : Fin ((2 * d + 1) * 256)),
+         (⟨2 * d * 256, by nlinarith⟩ : Fin ((2 * d + 1) * 256))) =
+        ⟨(2 * d * 256) * ((2 * d + 1) * 256) + 2 * d * 256, by nlinarith⟩ := by
+      apply Fin.ext; dsimp [finProdFinEquiv]; ring
+    rw [hidx]; exact hden
+  exact extractColRatioLiftedSpec_of_scaled_rank1_projector d ((2 * d + 1) * 256) B
+    (fun i => ⟨i.val, by nlinarith [i.isLt]⟩) ⟨2 * d * 256, by nlinarith⟩
+    P s hs_lo hs_hi dnat hd_pos hd_lt hden' hcol
+
 end QL.MLKEMn256
 
 end

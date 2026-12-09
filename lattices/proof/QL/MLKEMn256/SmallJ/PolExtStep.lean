@@ -1407,6 +1407,61 @@ theorem logPolPair_un_pow_xcore_le (c : ℕ) {ed : ℕ} (hc : c ≤ 2 ^ ed) :
   -- Final `poly_le_self hasc (logCtxLe_hold hloop)`
   exact (logPolPair_poly_le_self hasc (logCtxLe_hold hloop)).mono_le (lPolyULeSelfCap_un_pow_le ed)
 
+/-- Tight `.2` cap for `QL.Poly.un_pow.xcore.xdata c`: linear `1 * ed + 18` (zero `4 * ed`!). -/
+def lUnPowXCore2Cap (ed : ℕ) : LogSummary :=
+  ⟨Nat.add ed 200, 4, Nat.add ed 18, 256, 3⟩
+
+private theorem poly_recDown_2_eq (d : (BinaryTree × Pol) × Pol) (bound elem inv : Pol)
+    (cond step base up : (BinaryTree × Pol) × Pol) :
+    (QL.Named.Library.Poly.QL.Poly.recDown.xdata d bound elem inv cond step base up).2 =
+    (QL.Named.Library.Poly.QL.Small.le.xdata inv QL.Named.Library.Poly.QL.Ctx.Le.holding.xdata).subst
+      (QL.Named.Library.Poly.QL.Ctx.Le.hold.xdata
+        (QL.Named.Library.Poly.QL.Poly.loop.xdata bound
+          (QL.Named.Library.Poly.QL.Poly.mk.xdata d QL.Named.Library.Poly.QL.Poly.nil.xdata)
+          (QL.Named.Library.Poly.QL.Small.prod.xdata elem
+            (QL.Named.Library.Poly.QL.Small.list.xdata elem bound))
+          (QL.Named.Library.Poly.QL.Poly.ite'.xdata
+            (QL.Named.Library.Poly.QL.Poly.atExt.xdata cond
+              (QL.Named.Library.Poly.QL.Poly.resize_small.xdata
+                (QL.Named.Library.Poly.QL.Poly.fst.xdata QL.Named.Library.Poly.QL.Poly.var.xdata)
+                (QL.Named.Library.Poly.QL.Small.weaken.xdata elem)))
+            (QL.Named.Library.Poly.QL.Poly.inr.xdata
+              (QL.Named.Library.Poly.QL.Poly.mk.xdata
+                (QL.Named.Library.Poly.QL.Poly.atExt.xdata base
+                  (QL.Named.Library.Poly.QL.Poly.resize_small.xdata
+                    (QL.Named.Library.Poly.QL.Poly.fst.xdata QL.Named.Library.Poly.QL.Poly.var.xdata)
+                    (QL.Named.Library.Poly.QL.Small.weaken.xdata elem)))
+                (QL.Named.Library.Poly.QL.Poly.snd.xdata QL.Named.Library.Poly.QL.Poly.var.xdata)))
+            (QL.Named.Library.Poly.QL.Poly.inl.xdata
+              (QL.Named.Library.Poly.QL.Poly.mk.xdata
+                (QL.Named.Library.Poly.QL.Poly.atExt.xdata step
+                  (QL.Named.Library.Poly.QL.Poly.resize_small.xdata
+                    (QL.Named.Library.Poly.QL.Poly.fst.xdata QL.Named.Library.Poly.QL.Poly.var.xdata)
+                    (QL.Named.Library.Poly.QL.Small.weaken.xdata elem)))
+                (QL.Named.Library.Poly.QL.Poly.cons.xdata
+                  (QL.Named.Library.Poly.QL.Poly.fst.xdata QL.Named.Library.Poly.QL.Poly.var.xdata)
+                  (QL.Named.Library.Poly.QL.Poly.snd.xdata QL.Named.Library.Poly.QL.Poly.var.xdata))))))).2 := by
+  rw [poly_recDown_eq]
+  rfl
+
+theorem logPol2_un_pow_xcore_le (c : ℕ) {ed : ℕ} (hc : c ≤ 2 ^ ed) :
+    LogPolLe (QL.Named.Library.Poly.QL.Poly.un_pow.xcore.xdata c).2 (lUnPowXCore2Cap ed) := by
+  have hinv : LogPolLe (poly_small_un_pow_xdata QL.Named.Library.Poly.QL.PolyT.given.xdata.2 c)
+      ⟨ed + 40, 2, ed + 2, 256, 3⟩ :=
+    (logPolLe_small_un_pow hc).mono_le (lSmallUnPowCap_le ed)
+  have hinv_d : LogPolLe _ ⟨ed + 150, 3, ed + 9, 256, 3⟩ :=
+    (logPolLe_small_le hinv logCtxLe_holding).mono_le (by
+      have hs := lSubstCap_le_of_tiers3 (s := ⟨ed + 40, 2, ed + 2, 256, 3⟩) (sσ := ⟨0, 3, 0, 1, 1⟩) le_rfl (by decide)
+      refine hs.trans (by constructor <;> (dsimp only []; omega)))
+  change LogPolLe (QL.Named.Library.Poly.QL.Poly.recDown.xdata _ _ _ _ _ _ _ _).2 _
+  rw [poly_recDown_2_eq]
+  have hsub : LogPolLe _ (lSubstCap ⟨ed + 150, 3, ed + 9, 256, 3⟩ ⟨0, 4, 0, 1, 1⟩) :=
+    hinv_d.of_subst (LogSubstLe.of_self 3)
+  refine hsub.mono_le ?_
+  have hs := lSubstCap_le_of_tiers3 (s := ⟨ed + 150, 3, ed + 9, 256, 3⟩) (sσ := ⟨0, 4, 0, 1, 1⟩) le_rfl (by decide)
+  dsimp only [lUnPowXCore2Cap]
+  exact hs.trans (by constructor <;> (dsimp only []; (try simp only [Nat.add_eq]); omega))
+
 end UnPowXCore
 
 private def lUnPowCapRaw (sA : LogSummary) (ed : ℕ) : LogSummary :=
@@ -1743,5 +1798,187 @@ theorem logPolPair_unary_polyU_le_at
     LogPolPairLe (QL.Named.Library.Poly.QL.PolyU.le.xdata (h p) c)
       (lPolyULeOutCap sc1 sc2 sH) :=
   logPolPair_polyU_le (hh p hp) hc1 hc2
+
+/-! ## 8. Split `LogPolPair2Le` Combinators & Unary Step Theorems (Zero `.1.2 → .2` Pollution!) -/
+
+theorem LogPolPair2Le.mono_le {x : (BinaryTree × Pol) × Pol} {a1 a2 b1 b2 : LogSummary}
+    (h : LogPolPair2Le x a1 a2) (h1 : a1.Le b1) (h2 : a2.Le b2) : LogPolPair2Le x b1 b2 :=
+  ⟨h.p12.mono_le h1, h.p2.mono_le h2⟩
+
+theorem logPolPair2_un_pow_xcore_le (c : ℕ) {ed : ℕ} (hc : c ≤ 2 ^ ed) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_pow.xcore.xdata c)
+      (lUnPowXCoreCap ed) (lUnPowXCore2Cap ed) :=
+  ⟨(logPolPair_un_pow_xcore_le c hc).p12, logPol2_un_pow_xcore_le c hc⟩
+
+def lUnPow2Cap (sA2 : LogSummary) (ed : ℕ) : LogSummary :=
+  lSubstCap (lUnPowXCore2Cap ed) (lConsCap sA2 ⟨0, 0, 0, 0, 1⟩)
+
+private theorem logPol2_poly_le {a : (BinaryTree × Pol) × Pol}
+    {c : (BinaryTree × Pol) × (ℕ → Pol × Pol)} {sA2 sc2 : LogSummary}
+    (ha : LogPolLe a.2 sA2) (hc2 : LogSubstLe c.2 sA2.width sc2) :
+    LogPolLe (QL.Named.Library.Poly.QL.Poly.le.xdata a c).2 (lSubstCap sA2 sc2) :=
+  ha.of_subst hc2
+
+theorem logPolPair2_un_pow {a : (BinaryTree × Pol) × Pol} {sA1 sA2 : LogSummary}
+    (ha : LogPolPair2Le a sA1 sA2) {c ed : ℕ} (hc : c ≤ 2 ^ ed) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_pow.xdata a c)
+      (lUnPowCap (LogSummary.max sA1 sA2) ed) (lUnPow2Cap sA2 ed) := by
+  refine ⟨(logPolPair_un_pow ha.toPairLe hc).p12, ?_⟩
+  dsimp only [lUnPow2Cap]
+  have hsub : LogSubstLe (QL.Named.Library.Poly.QL.Ctx.Le.give.xdata
+      QL.Named.Library.Poly.QL.Ctx.Le.bare.xdata a).2 (lUnPowXCore2Cap ed).width
+      (lConsCap sA2 ⟨0, 0, 0, 0, 1⟩) :=
+    LogSubstLe.of_cons ha.p2 (LogSubstLe.of_const _ logPolLe_one_1 logPolLe_one_1)
+  exact logPol2_poly_le (logPol2_un_pow_xcore_le c hc) hsub
+
+theorem logPolPair2_un_succ {a : (BinaryTree × Pol) × Pol} {sA1 sA2 : LogSummary}
+    (ha : LogPolPair2Le a sA1 sA2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_succ.xdata a)
+      (lUnSuccCap (LogSummary.max sA1 sA2)) (lAddCap ⟨0, 0, 0, 0, 1⟩ sA2) :=
+  ⟨(logPolPair_un_succ ha.toPairLe).p12, logPolLe_pbd_const1.of_add ha.p2⟩
+
+theorem logPolPair2_un_add {a b : (BinaryTree × Pol) × Pol} {sA1 sA2 sB1 sB2 : LogSummary}
+    (ha : LogPolPair2Le a sA1 sA2) (hb : LogPolPair2Le b sB1 sB2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_add.xdata a b)
+      (lUnAddCap (LogSummary.max sA1 sA2) (LogSummary.max sB1 sB2)) (lAddCap sA2 sB2) :=
+  ⟨(logPolPair_un_add ha.toPairLe hb.toPairLe).p12, ha.p2.of_add hb.p2⟩
+
+def lUnMul2Cap (sA2 sB2 : LogSummary) : LogSummary :=
+  lSubstCap ⟨0, 3, 1, 1, 1⟩ (lConsCap sB2 (lConsCap sA2 ⟨0, 0, 0, 0, 1⟩))
+
+theorem logPolPair2_un_mul {a b : (BinaryTree × Pol) × Pol} {sA1 sA2 sB1 sB2 : LogSummary}
+    (ha : LogPolPair2Le a sA1 sA2) (hb : LogPolPair2Le b sB1 sB2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_mul.xdata a b)
+      (lUnMulCap (LogSummary.max sA1 sA2) (LogSummary.max sB1 sB2)) (lUnMul2Cap sA2 sB2) := by
+  refine ⟨(logPolPair_un_mul ha.toPairLe hb.toPairLe).p12, ?_⟩
+  dsimp only [lUnMul2Cap]
+  have h2 : LogPolLe QL.Named.Library.Poly.QL.Poly.un_mul.xcore.xdata.2 ⟨0, 3, 1, 1, 1⟩ :=
+    LogPolLe.of_check (by decide +kernel)
+  exact h2.of_subst
+    (LogSubstLe.of_cons hb.p2
+      (LogSubstLe.of_cons ha.p2
+        (LogSubstLe.of_const _ logPolLe_one_1 logPolLe_one_1)))
+
+private def lUnaryExt2CapRaw (sH2 : LogSummary) (ed : ℕ) : LogSummary :=
+  LogSummary.max (lShiftCap sH2)
+    (lAddCap (lShiftCap sH2)
+      (lAddCap (lMulCap (lPowCap ⟨0, 2, 0, 1, 1⟩ ed) (lShiftCap sH2)) ⟨1, 0, 0, 0, 1⟩))
+
+def lUnaryExt2CapFast (sH2 : LogSummary) (ed : ℕ) : LogSummary :=
+  ⟨Nat.add (fastMax sH2.eb ed) 46,
+   fastMax (Nat.add sH2.width 1) 2,
+   Nat.add (fastMax sH2.ed ed) 1,
+   fastMax sH2.count 256,
+   3⟩
+
+/-- Tight `.2` cap for `Ctx.Unary.ext.xdata h p`: grows `ed` additively by `+ 1` (`max sH2.ed ed + 1`),
+completely eliminating the `4 * ed` amplification across `Ctx.Unary.ext` stacks! -/
+def lUnaryExt2Cap (sH2 : LogSummary) (ed : ℕ) : LogSummary :=
+  cond (Nat.ble sH2.tiers 3)
+    (lUnaryExt2CapFast sH2 ed)
+    (lUnaryExt2CapRaw sH2 ed)
+
+private theorem lUnaryExt2CapRaw_le_fast {sH2 : LogSummary} (hH : sH2.tiers ≤ 3) (ed : ℕ) :
+    (lUnaryExt2CapRaw sH2 ed).Le (lUnaryExt2CapFast sH2 ed) := by
+  have hp1 := lPowCap_le_of_tiers3 (a := ⟨0, 2, 0, 1, 1⟩) (by decide) ed
+  have hsh := lShiftCap_le sH2
+  have hm1 := lMulCap_le_mono hp1 hsh le_rfl hH
+  have ha1 := lAddCap_le_mono hm1 (LogSummary.Le.refl ⟨1, 0, 0, 0, 1⟩) le_rfl (by decide)
+  have hbnd := lAddCap_le_mono hsh ha1 hH le_rfl
+  have hout := lMaxS_le_mono hsh hbnd
+  dsimp only [lUnaryExt2CapRaw]
+  refine hout.trans ?_
+  dsimp only [lUnaryExt2CapFast]
+  constructor <;> (simp only [fastMax_eq_max, Nat.add_eq]; omega)
+
+theorem logPolPair2_unary_sub_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls sH1 sH2 : LogSummary}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q ls → LogPolPair2Le (h q) sH1 sH2) :
+    LogPolPair2Le (QL.Named.Library.Texts.QL.Ctx.Unary.sub.xdata h p) sH1 sH2 :=
+  hh p hp
+
+theorem logPolPair2_unary_ext_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls sH1 sH2 : LogSummary}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap ls) → LogPolPair2Le (h q) sH1 sH2) :
+    LogPolPair2Le (QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata h p)
+      (lUnaryExtOutCap (LogSummary.max sH1 sH2) ls.ed) (lUnaryExt2Cap sH2 ls.ed) := by
+  refine ⟨(logPolPair_unary_ext_at h p hp (fun q hq => (hh q hq).toPairLe)).p12, ?_⟩
+  have hraw : LogPolLe (QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata h p).2
+      (lUnaryExt2CapRaw sH2 ls.ed) := by
+    change LogPolLe (PSum.rec (motive := fun _ => (BinaryTree × Pol) × Pol)
+      (fun _ => QL.Named.Library.Poly.QL.Poly.weaken.xdata
+        (h ((p.side Tier.low).add ((p.side Tier.high).add (Pol.one (Factor.above (1 + 1) 0) [])))))
+      (fun _ => QL.Named.Library.Poly.QL.Poly.resize.xdata
+        (QL.Named.Library.Poly.QL.Poly.un_add.xdata
+          (QL.Named.Library.Poly.QL.Poly.weaken.xdata (h (p.side Tier.low)))
+          (QL.Named.Library.Poly.QL.Poly.un_mul.xdata
+            (QL.Named.Library.Poly.QL.Poly.un_pow.xdata unaryExtHx
+              (p.top fun x => (x.headD 0).deg))
+            (QL.Named.Library.Poly.QL.Poly.weaken.xdata
+              (QL.Named.Library.Poly.QL.Poly.un_succ.xdata (h (p.side Tier.high))))))
+        (QL.Named.Library.Poly.QL.PBd.add.xdata
+          (QL.Named.Library.Poly.QL.PBd.weaken.xdata (h (p.side Tier.low)).2)
+          (QL.Named.Library.Poly.QL.PBd.add.xdata
+            (QL.Named.Library.Poly.QL.PBd.succ_mul.xdata
+              (QL.Named.Library.Poly.QL.PBd.succ_pow.xdata
+                QL.Named.Library.Poly.QL.PBd.var.xdata (p.top fun x => (x.headD 0).deg))
+              (QL.Named.Library.Poly.QL.PBd.weaken.xdata (h (p.side Tier.high)).2))
+            (QL.Named.Library.Poly.QL.PBd.const.xdata 2))))
+      (if unread : (p.top fun x => (x.headD 0).deg) = 0 then PSum.inl unread else PSum.inr unread)).2 _
+    split
+    · dsimp only
+      exact ((hh _ hp.of_ext_inl).p2.of_shift).of_le_max_left
+    · dsimp only
+      have ha := (hh _ hp.of_ext_low).p2
+      have hb := (hh _ hp.of_ext_high).p2
+      have hd : p.top (fun x => (x.headD 0).deg) ≤ 2 ^ ls.ed := hp.top_headD_deg_le_pow
+      exact (ha.of_shift.of_add (((logPolLe_pbd_var.of_pow_log hd).of_mul hb.of_shift).of_add logPolLe_pbd_const2)).of_le_max_right
+  unfold lUnaryExt2Cap
+  cases hble : Nat.ble sH2.tiers 3
+  · simp only [Bool.cond_false]; exact hraw
+  · simp only [Bool.cond_true]
+    exact hraw.mono_le (lUnaryExt2CapRaw_le_fast (Nat.ble_eq.mp hble) ls.ed)
+
+def lUnaryCons2Cap (sH2 : LogSummary) (ls : LogSummary) : LogSummary :=
+  let sSub := lConsSelfCap ls
+  let sExt2 := lUnaryExt2Cap sH2 sSub.ed
+  lSubstCap sExt2 ⟨0, sExt2.width + 1, 0, 1, 1⟩
+
+private theorem poly_le_2_eq (a : (BinaryTree × Pol) × Pol)
+    (c : (BinaryTree × Pol) × (ℕ → Pol × Pol)) :
+    (QL.Named.Library.Poly.QL.Poly.le.xdata a c).2 = a.2.subst c.2 := rfl
+
+theorem logPolPair2_unary_cons_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (p : Pol) {ls sH1 sH2 : LogSummary}
+    (hp : LogPolLe p ls)
+    (hh : ∀ q, LogPolLe q (lExtArgCap (lConsSelfCap ls)) → LogPolPair2Le (h q) sH1 sH2) :
+    LogPolPair2Le (QL.Named.Library.Texts.QL.Ctx.Unary.cons.xdata h p)
+      (lPolyULeSelfCap ⟨3, 0, 0, 0, 1⟩ (lUnaryExtOutCap (LogSummary.max sH1 sH2) (lConsSelfCap ls).ed))
+      (lUnaryCons2Cap sH2 ls) := by
+  rw [unary_cons_eq]
+  have hsub : LogPolLe (p.subst Pol.self) (lConsSelfCap ls) :=
+    hp.of_subst (LogSubstLe.of_self ls.width)
+  have hext := logPolPair2_unary_ext_at h (p.subst Pol.self) hsub hh
+  refine ⟨(logPolPair_poly_le_self (logPolPair_unary_ext_at h (p.subst Pol.self) hsub
+      (fun q hq => (hh q hq).toPairLe)) logCtxLe_cons_le_ext).p12, ?_⟩
+  rw [poly_le_2_eq]
+  dsimp only [lUnaryCons2Cap]
+  exact hext.p2.of_subst (logCtxLe_cons_le_ext.2 _)
+
+theorem logPolPair2_unary_polyU_le_at
+    (h : Pol → (BinaryTree × Pol) × Pol) (c : (BinaryTree × Pol) × (ℕ → Pol × Pol))
+    (p : Pol) {ls sH1 sH2 sc1 sc2 : LogSummary}
+    (hp : LogPolLe p ls) (hc1 : LogPolLe c.1.2 sc1)
+    (hc2 : LogSubstLe c.2 (LogSummary.max sH1 sH2).width sc2)
+    (hh : ∀ q, LogPolLe q ls → LogPolPair2Le (h q) sH1 sH2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.PolyU.le.xdata (h p) c)
+      (lPolyULeOutCap sc1 sc2 (LogSummary.max sH1 sH2))
+      (lSubstCap sH2 sc2) := by
+  have hhp := hh p hp
+  have hc2' : LogSubstLe c.2 sH2.width sc2 := fun j hj =>
+    hc2 j (lt_of_lt_of_le hj (le_fastMax_right _ _))
+  exact ⟨(logPolPair_polyU_le hhp.toPairLe hc1 hc2).p12, hhp.p2.of_subst hc2'⟩
 
 end QL.MLKEMn256

@@ -727,8 +727,8 @@ structure State where
   valToFVar      : Std.HashMap Expr Expr := {}
   entries        : Array LetEntry := #[]
   polCache       : Std.HashMap Expr (LogSummary × Expr) := {}
-  pairCache      : Std.HashMap Expr (LogSummary × Expr) := {}
-  unaryPolCache  : Std.HashMap (Expr × Nat × Nat × Nat × Nat × Nat) (LogSummary × Expr) := {}
+  pairCache      : Std.HashMap Expr (LogSummary × LogSummary × Expr) := {}
+  unaryPolCache  : Std.HashMap (Expr × Nat × Nat × Nat × Nat × Nat) (LogSummary × LogSummary × Expr) := {}
   substCache     : Std.HashMap (Expr × Nat) (LogSummary × Expr) := {}
   natCache       : Std.HashMap Expr (Nat × Expr) := {}
   whnfCache      : Std.HashMap Expr Expr := {}
@@ -808,39 +808,39 @@ def emitPolProof (p : Expr) (ls : LogSummary) (pf : Expr) : PolM (LogSummary × 
     nextPfId := idx + 1 }
   return (ls, fv)
 
-def emitPairProof (x : Expr) (ls : LogSummary) (pf : Expr) : PolM (LogSummary × Expr) := do
+def emitPairProof (x : Expr) (s1 s2 : LogSummary) (pf : Expr) : PolM (LogSummary × LogSummary × Expr) := do
   let st ← get
   let idx := st.nextPfId
   let nm := Name.mkSimple s!"_hq_{idx}"
-  let ty := mkApp2 (mkConst ``LogPolPairLe) x (mkLogSummaryExpr ls)
+  let ty := mkApp3 (mkConst ``LogPolPair2Le) x (mkLogSummaryExpr s1) (mkLogSummaryExpr s2)
   let fid ← mkFreshFVarId
   let fv := mkFVar fid
   modify fun s => { s with
-    pairCache := s.pairCache.insert x (ls, fv)
+    pairCache := s.pairCache.insert x (s1, s2, fv)
     entries := s.entries.push { fvar := fid, name := nm, type := ty, val := pf }
     nextPfId := idx + 1 }
-  return (ls, fv)
+  return (s1, s2, fv)
 
 def lsKey (ls : LogSummary) : Nat × Nat × Nat × Nat × Nat :=
   (ls.eb, ls.width, ls.ed, ls.count, ls.tiers)
 
-def mkUnaryPolLeType (h : Expr) (ls sOut : LogSummary) : Expr :=
+def mkUnaryPolLeType (h : Expr) (ls s1 s2 : LogSummary) : Expr :=
   mkForall `q .default (mkConst ``QL.Pol) <|
     mkForall `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-      mkApp2 (mkConst ``LogPolPairLe) (mkApp h (mkBVar 1)) (mkLogSummaryExpr sOut)
+      mkApp3 (mkConst ``LogPolPair2Le) (mkApp h (mkBVar 1)) (mkLogSummaryExpr s1) (mkLogSummaryExpr s2)
 
-def emitUnaryPolProof (h : Expr) (ls sOut : LogSummary) (pf : Expr) : PolM (LogSummary × Expr) := do
+def emitUnaryPolProof (h : Expr) (ls s1 s2 : LogSummary) (pf : Expr) : PolM (LogSummary × LogSummary × Expr) := do
   let st ← get
   let idx := st.nextPfId
   let nm := Name.mkSimple s!"_hu_{idx}"
-  let ty := mkUnaryPolLeType h ls sOut
+  let ty := mkUnaryPolLeType h ls s1 s2
   let fid ← mkFreshFVarId
   let fv := mkFVar fid
   modify fun s => { s with
-    unaryPolCache := s.unaryPolCache.insert (h, lsKey ls) (sOut, fv)
+    unaryPolCache := s.unaryPolCache.insert (h, lsKey ls) (s1, s2, fv)
     entries := s.entries.push { fvar := fid, name := nm, type := ty, val := pf }
     nextPfId := idx + 1 }
-  return (sOut, fv)
+  return (s1, s2, fv)
 
 def mkUnaryDepthLeType (h : Expr) (ls : LogSummary) (dOut : Nat) : Expr :=
   mkForall `q .default (mkConst ``QL.Pol) <|
@@ -1417,7 +1417,20 @@ partial def whnfWithEqCore (mode : Nat) (stop : Name → Bool)
         let tyOpt ← match expectedTy? with
           | some tl => pure (some tl)
           | none => pure (some (fty, ← getLevelFast lookupFVar fty))
-        recSelf stopKeep v tyOpt
+        let (res, heqV?) ← recSelf stopKeep v tyOpt
+        match heqV? with
+        | some h => pure (res, some h)
+        | none =>
+          -- Emit a 1-step `eq_of_rfl : e = res` whenever an interned data FVar reduces
+          -- definitionally with `heqV? = none` (e.g. `v = Prod.mk ...`). Without this, a
+          -- surrounding `.proj` drops `e` with `heqProj? = none` and chains onto a sibling
+          -- projection `other.2.2.2`, causing Lean's kernel `is_def_eq (e.2.2.2) (other.2.2.2)`
+          -- to compare `e =?= other` structurally and unfold huge DAGs when `e ≠ other`!
+          if res == e then pure (res, none)
+          else
+            let (ty, u) ← getTyLvl e tyOpt
+            pure (res, some (mkApp4 (mkConst ``eq_of_rfl [u]) ty e res
+              (mkApp2 (mkConst ``Eq.refl [u]) ty res)))
       | none => pure (e, none)
     | .proj sn idx s =>
       let tryPeel := if mode == 2 then peelHotXDataWithEq? e else none
@@ -2030,7 +2043,7 @@ def runPolInDepth {α : Type} (polRef : IO.Ref PolEvalMeta.State) (act : PolM α
 /-- Optional hook invoked by `proveLogPol` when it encounters a `.2` or `.1.2` projection
 of a `(BinaryTree × Pol) × Pol` expression (e.g., `Ctx.Unary.*`, `pol_val.xcore`, `un_const.xcore`,
 `un_pow.xcore`). Returns `some (ls, hPair)` where `hPair : LogPolLe x.1.2 ls ∧ LogPolLe x.2 ls`. -/
-initialize pairHookRef : IO.Ref (Expr → PolM (Option (LogSummary × Expr))) ←
+initialize pairHookRef : IO.Ref (Expr → PolM (Option (LogSummary × LogSummary × Expr))) ←
   IO.mkRef (fun _ => pure none)
 
 mutual
@@ -2798,16 +2811,16 @@ partial def proveLogPol (e : Expr) : PolM (LogSummary × Expr) := do
     | some (1, inner) =>
       let (iv, heqInner?) ← whnfPolWithEq inner
       let hook ← pairHookRef.get
-      if let some (sPair, hPair) ← hook iv then
+      if let some (s1, s2, hPair) ← hook iv then
         let (xPair, hPair') ← match heqInner? with
           | none => pure (iv, hPair)
           | some heq =>
-            let pfEq := mkApp5 (mkConst ``logPolPair_of_eq) inner iv (mkLogSummaryExpr sPair) heq hPair
-            pure (inner, (← emitPairProof inner sPair pfEq).2)
+            let pfEq := mkApp6 (mkConst ``logPolPair2_of_eq) inner iv (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) heq hPair
+            pure (inner, (← emitPairProof inner s1 s2 pfEq).2.2)
         let pfOut := match tv.consumeMData with
-          | .proj ``Prod 1 _ => mkApp3 (mkConst ``LogPolPairLe.p2_proj) xPair (mkLogSummaryExpr sPair) hPair'
-          | _ => .proj ``LogPolPairLe 1 hPair'
-        pure (sPair, pfOut)
+          | .proj ``Prod 1 _ => mkApp4 (mkConst ``LogPolPair2Le.p2_proj) xPair (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) hPair'
+          | _ => .proj ``LogPolPair2Le 1 hPair'
+        pure (s2, pfOut)
       else if iv.getAppFn.isConstOf ``QL.Pol.self && iv.getAppNumArgs == 1 then
         match ← evalSmallClosedNat? iv.getAppArgs[0]! with
         | some k => pure (⟨0, k + 2, 0, 1, 1⟩, mkApp (mkConst ``LogPolLe.of_self_snd) iv.getAppArgs[0]!)
@@ -2833,25 +2846,25 @@ partial def proveLogPol (e : Expr) : PolM (LogSummary × Expr) := do
         match matchProdProj? iv with
         | some (0, inner2) =>
           let (iv2, heqInner2?) ← whnfPolWithEq inner2
-          if let some (sPair, hPair) ← hook iv2 then
+          if let some (s1, s2, hPair) ← hook iv2 then
             let (xPair, hPair') ← match heqInner2? with
               | none => pure (iv2, hPair)
               | some heq =>
-                let pfEq := mkApp5 (mkConst ``logPolPair_of_eq) inner2 iv2 (mkLogSummaryExpr sPair) heq hPair
-                pure (inner2, (← emitPairProof inner2 sPair pfEq).2)
+                let pfEq := mkApp6 (mkConst ``logPolPair2_of_eq) inner2 iv2 (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) heq hPair
+                pure (inner2, (← emitPairProof inner2 s1 s2 pfEq).2.2)
             let isRawProj12 := match tv.consumeMData, iv.consumeMData with
               | .proj ``Prod 1 _, .proj ``Prod 0 _ => true
               | _, _ => false
             let pfBase :=
               if isRawProj12 then
-                mkApp3 (mkConst ``LogPolPairLe.p12_proj) xPair (mkLogSummaryExpr sPair) hPair'
+                mkApp4 (mkConst ``LogPolPair2Le.p12_proj) xPair (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) hPair'
               else
-                .proj ``LogPolPairLe 0 hPair'
+                .proj ``LogPolPair2Le 0 hPair'
             let pfOut := match heqInner?, tv.consumeMData with
               | some heqOuter, .proj ``Prod 1 _ =>
-                mkApp5 (mkConst ``logPol_of_proj2_eq) inner iv (mkLogSummaryExpr sPair) heqOuter pfBase
+                mkApp5 (mkConst ``logPol_of_proj2_eq) inner iv (mkLogSummaryExpr s1) heqOuter pfBase
               | _, _ => pfBase
-            pure (sPair, pfOut)
+            pure (s1, pfOut)
           else if iv2.getAppFn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_const.xcore.xdata && iv2.getAppNumArgs == 1 then
             let c := iv2.getAppArgs[0]!
             let br0 := mkApp (mkConst ``unConstBr0) c

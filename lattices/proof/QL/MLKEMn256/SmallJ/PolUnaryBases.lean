@@ -1794,4 +1794,191 @@ theorem logPol_of_bd_three_binary
       lThreeBinaryOfBdCapRaw_le_fast (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
     exact ⟨hraw.1.mono_le hle, hraw.2.mono_le hle⟩
 
+/-! ## 6. Split `LogPolPair2Le` Versions of the 3 Unary Bases (Zero `.1.2 → .2` Pollution!) -/
+
+def lUnaryOfSzPol2CapFast (ls : LogSummary) : LogSummary :=
+  let ek := Nat.add (fastMax ls.eb (fastSize (Nat.mul 3 ls.tiers))) 1
+  let ed := Nat.add (fastSize ls.width) ls.ed
+  ⟨Nat.add (fastMax ek ed) 620, 1, Nat.add ed 62, 256, 3⟩
+
+private theorem lUnaryOfSzPol2Cap_le_fast (ls : LogSummary) :
+    (lUnaryOfSzPol2Cap ls).Le (lUnaryOfSzPol2CapFast ls) := by
+  set ek := Max.max ls.eb (3 * ls.tiers).size + 1
+  set ed := ls.width.size + ls.ed
+  have hSucc2 : (lNatUn2Cap ⟨11, 2, 1, 256, 3⟩ ⟨13, 1, 3, 256, 3⟩).Le ⟨130, 1, 15, 256, 3⟩ := by decide
+  have hPow1_2 : (lNatBin2Cap ⟨24, 5, 6, 256, 3⟩ (lUnConst2Cap ek) ⟨4, 0, 0, 0, 1⟩).Le
+      ⟨ek + 325, 0, 35, 256, 3⟩ :=
+    (lNatBin2Cap_le_mono (LogSummary.Le.refl ⟨24, 5, 6, 256, 3⟩) (lUnConst2Cap_le ek) (LogSummary.Le.refl ⟨4, 0, 0, 0, 1⟩) le_rfl le_rfl (by decide)).trans
+      (by constructor <;> (dsimp only []; omega))
+  have hPow2_2 : (lNatBin2Cap ⟨24, 5, 6, 256, 3⟩ (lUnConst2Cap ed) _).Le
+      ⟨ed + 325, 1, 35, 256, 3⟩ :=
+    (lNatBin2Cap_le_mono (LogSummary.Le.refl ⟨24, 5, 6, 256, 3⟩) (lUnConst2Cap_le ed) hSucc2 le_rfl le_rfl le_rfl).trans
+      (by constructor <;> (dsimp only []; omega))
+  have hMul2 : (lNatBin2Cap ⟨11, 3, 1, 256, 3⟩ _ _).Le ⟨max ek ed + 450, 1, 45, 256, 3⟩ :=
+    (lNatBin2Cap_le_mono (LogSummary.Le.refl ⟨11, 3, 1, 256, 3⟩) hPow1_2 hPow2_2 le_rfl le_rfl le_rfl).trans
+      (by constructor <;> (dsimp only []; omega))
+  have hMon : (lPBdMonomialCap ⟨0, 1, 1, 1, 1⟩ ek ed).Le ⟨max ek ed + 35, 1, ed + 2, 256, 3⟩ := by
+    have hp := lPowCap_le_of_tiers3 (a := ⟨0, 1, 1, 1, 1⟩) (by decide) ed
+    have hm := lMulCap_le_mono (LogSummary.Le.refl ⟨ek, 0, 0, 0, 1⟩) hp (le_of_lt (by decide : 1 < 3)) le_rfl
+    have ha := lAddCap_le_mono hm (LogSummary.Le.refl ⟨4, 0, 0, 0, 1⟩) le_rfl (by decide)
+    dsimp only [lPBdMonomialCap]; exact ha.trans (by constructor <;> (dsimp only []; omega))
+  have h2 := lOfBd2Cap_le_mono hMul2 hMon le_rfl le_rfl
+  dsimp only [lUnaryOfSzPol2Cap]
+  refine h2.trans ?_
+  dsimp only [lUnaryOfSzPol2CapFast]
+  have hek : Nat.add (fastMax ls.eb (fastSize (Nat.mul 3 ls.tiers))) 1 = ek := by
+    dsimp only [ek]; simp only [fastMax_eq_max, fastSize_eq_size, Nat.add_eq, Nat.mul_eq]
+  have hed : Nat.add (fastSize ls.width) ls.ed = ed := by
+    dsimp only [ed]; simp only [fastSize_eq_size, Nat.add_eq]
+  rw [hek, hed]
+  constructor <;> (dsimp only []; (try simp only [fastMax_eq_max, Nat.add_eq]); omega)
+
+theorem logPolPair2_unary_of_sz (d₀ : (BinaryTree × Pol) × Pol) (p : Pol)
+    {sd12 ls : LogSummary} (hd : LogPolLe d₀.1.2 sd12) (hp : LogPolLe p ls) :
+    LogPolPair2Le (QL.Named.Library.Texts.QL.Ctx.Unary.of_sz.xdata d₀ p)
+      (lUnaryOfSzPolCap sd12 ls) (lUnaryOfSzPol2CapFast ls) := by
+  refine ⟨(logPol_unary_of_sz d₀ p hd hp).p12, ?_⟩
+  have hk : (QL.Named.Library.Poly.QL.PBd.exists_lt.xdata p).1 ≤ 2 ^ (Max.max ls.eb (3 * ls.tiers).size + 1) :=
+    hp.flat_bits_le_pow
+  have hd₁ : (QL.Named.Library.Poly.QL.PBd.exists_lt.xdata p).2 ≤ 2 ^ (ls.width.size + ls.ed) :=
+    hp.flat_deg_le_pow
+  let base := QL.Named.Library.Poly.QL.Poly.resize.xdata
+    (QL.Named.Library.Poly.QL.PolyU.toPoly.xdata
+      (QL.Named.Library.Poly.QL.Poly.resize.xdata d₀
+        (QL.Named.Library.Poly.QL.PBd.succ_mul.xdata QL.Named.Library.Poly.QL.PBd.sz.xdata
+          (QL.Named.Library.Poly.QL.PBd.two_pow.xdata 1))))
+    (QL.Named.Library.Poly.QL.PBd.add.xdata
+      (QL.Named.Library.Poly.QL.PBd.mul.xdata (QL.Named.Library.Poly.QL.PBd.const.xdata 2)
+        (QL.Named.Library.Poly.QL.PBd.lg.xdata QL.Named.Library.Poly.QL.PBd.sz.xdata))
+      (QL.Named.Library.Poly.QL.PBd.const.xdata 1))
+  have hBase12 : LogPolLe base.1.2 _ := lpol_toPoly_12
+    (a := QL.Named.Library.Poly.QL.Poly.resize.xdata d₀
+      (QL.Named.Library.Poly.QL.PBd.succ_mul.xdata QL.Named.Library.Poly.QL.PBd.sz.xdata
+        (QL.Named.Library.Poly.QL.PBd.two_pow.xdata 1))) hd lpol_of_sz_resize_bd
+  have hBase2 : LogPolLe base.2 ⟨13, 1, 3, 256, 3⟩ := lpol_monomial_base_bd
+  have hSucc := lpol_nat_succ hBase12 hBase2
+  have hUnK := lpol_un_const hk
+  have hUnD := lpol_un_const hd₁
+  have hPow1 := lpol_nat_pow lpol_const_two_12 lpol_const_two_2 hUnK.1 hUnK.2
+  have hPow2 := lpol_nat_pow hSucc.1 hSucc.2 hUnD.1 hUnD.2
+  have hMul := lpol_nat_mul hPow1.1 hPow1.2 hPow2.1 hPow2.2
+  have hMon := lpol_pbd_monomial lpol_pbd_sz hk hd₁
+  have hRes := lpol_of_bd hMul.1 hMul.2 hMon
+  exact hRes.2.mono_le (lUnaryOfSzPol2Cap_le_fast ls)
+
+theorem logPolPair2_unary_dgsPars (p : Pol) {ls : LogSummary} (hp : LogPolLe p ls) :
+    LogPolPair2Le (unary_dgsPars_xdata p)
+      (lUnaryDgsParsPolCap ls) (lUnaryDgsParsPolCap ls) :=
+  LogPolPair2Le.ofPairLe (logPol_unary_dgsPars p hp)
+
+def lThreeBinaryOfBd2CapFast (sx2 sy2 sz2 ls : LogSummary) : LogSummary :=
+  let k := lPolValKeySize ls
+  let eb2 := fastMax (fastMax sx2.eb sy2.eb) sz2.eb
+  let w2 := fastMax (fastMax sx2.width sy2.width) sz2.width
+  let ed2 := fastMax (fastMax sx2.ed sy2.ed) sz2.ed
+  let c2 := fastMax (fastMax sx2.count sy2.count) sz2.count
+  ⟨Nat.add (fastMax (fastMax k (fastMax eb2 ls.eb))
+     (Nat.add (Nat.div (fastMax w2 ls.width) 4) (fastMax ed2 ls.ed))) 1350,
+   fastMax w2 ls.width,
+   Nat.add (fastMax (Nat.add ed2 185) ls.ed) 20,
+   fastMax (fastMax (fastMax c2 ls.count) (Nat.mul 2 (fastMax w2 ls.width))) 256,
+   3⟩
+
+def lThreeBinaryOfBd2Cap (sx2 sy2 sz2 ls : LogSummary) : LogSummary :=
+  cond (Nat.ble (fastMax (fastMax sx2.tiers sy2.tiers) (fastMax sz2.tiers ls.tiers)) 3)
+    (lThreeBinaryOfBd2CapFast sx2 sy2 sz2 ls)
+    (lOfBd2Cap (lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2) ⟨4, 0, 0, 0, 1⟩) ls)
+
+private theorem lThreeBinaryOfBd2CapRaw_le_fast
+    {sx2 sy2 sz2 ls : LogSummary}
+    (hx2 : sx2.tiers ≤ 3) (hy2 : sy2.tiers ≤ 3) (hz2 : sz2.tiers ≤ 3) (hls : ls.tiers ≤ 3) :
+    (lOfBd2Cap (lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2) ⟨4, 0, 0, 0, 1⟩) ls).Le
+      (lThreeBinaryOfBd2CapFast sx2 sy2 sz2 ls) := by
+  set k := lPolValKeySize ls
+  set eb2 := max (max sx2.eb sy2.eb) sz2.eb
+  set w2 := max (max sx2.width sy2.width) sz2.width
+  set ed2 := max (max sx2.ed sy2.ed) sz2.ed
+  set c2 := max (max sx2.count sy2.count) sz2.count
+  have hPv2 : (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2).Le
+      ⟨max (k + 750) (142 + max (eb2 + 33) (w2 / 4 + ed2)) + 102,
+       w2, ed2 + 148, max (max c2 (2 * w2)) 256, 3⟩ := by
+    have h := lNatTer2Cap_le_mono (LogSummary.Le.refl (lPolValXCore2Cap ls))
+      (LogSummary.Le.refl sx2) (LogSummary.Le.refl sy2) (LogSummary.Le.refl sz2) le_rfl hx2 hy2 hz2
+    refine h.trans ?_
+    dsimp only [lPolValXCore2Cap]
+    constructor <;> (dsimp only []; (try simp only [Nat.add_eq]); omega)
+  have hSub2 : (lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2) ⟨4, 0, 0, 0, 1⟩).Le
+      ⟨max (k + 750) (142 + max (eb2 + 33) (w2 / 4 + ed2)) + 266,
+       w2, ed2 + 166, max (max c2 (2 * w2)) 256, 3⟩ := by
+    have h := lNatBin2Cap_le_mono (LogSummary.Le.refl ⟨27, 5, 8, 256, 3⟩) hPv2
+      (LogSummary.Le.refl ⟨4, 0, 0, 0, 1⟩) le_rfl le_rfl (by decide)
+    refine h.trans ?_
+    clear h hPv2; clear_value k eb2 w2 ed2 c2
+    constructor <;> (dsimp only []; omega)
+  have h := lOfBd2Cap_le_mono hSub2 (LogSummary.Le.refl ls) le_rfl hls
+  refine h.trans ?_
+  clear h hSub2 hPv2
+  dsimp only [lThreeBinaryOfBd2CapFast]
+  simp only [fastMax_eq_max, Nat.add_eq, Nat.mul_eq, nat_div_eq_hdiv]
+  change (LogSummary.Le _ ⟨max (max k (max eb2 ls.eb)) (max w2 ls.width / 4 + max ed2 ls.ed) + 1350,
+    max w2 ls.width, max (ed2 + 185) ls.ed + 20,
+    max (max (max c2 ls.count) (2 * max w2 ls.width)) 256, 3⟩)
+  clear_value k eb2 w2 ed2 c2
+  have hdiv : w2 / 4 ≤ max w2 ls.width / 4 := Nat.div_le_div_right (le_max_left _ _)
+  refine ⟨?_, ?_, ?_, ?_, le_rfl⟩
+  · dsimp only []
+    set a1 := max k (max eb2 ls.eb)
+    set a2 := max w2 ls.width / 4 + max ed2 ls.ed
+    have : k ≤ a1 := le_max_left _ _
+    have : eb2 ≤ a1 := le_trans (le_max_left _ _) (le_max_right _ _)
+    have : ls.eb ≤ a1 := le_trans (le_max_right _ _) (le_max_right _ _)
+    have : w2 / 4 + ed2 ≤ a2 := Nat.add_le_add hdiv (le_max_left _ _)
+    have : max w2 ls.width / 4 + max (ed2 + 166) ls.ed ≤ a2 + 166 := by omega
+    clear_value a1 a2; omega
+  · dsimp only []; omega
+  · dsimp only []; omega
+  · dsimp only []
+    set b1 := max (max c2 ls.count) (2 * max w2 ls.width)
+    have : c2 ≤ b1 := le_trans (le_max_left _ _) (le_max_left _ _)
+    have : ls.count ≤ b1 := le_trans (le_max_right _ _) (le_max_left _ _)
+    have : 2 * w2 ≤ b1 := le_trans (Nat.mul_le_mul_left 2 (le_max_left _ _)) (le_max_right _ _)
+    have : 2 * max w2 ls.width ≤ b1 := le_max_right _ _
+    clear_value b1; omega
+
+theorem logPolPair2_of_bd_three_binary
+    (hx hy hz : (BinaryTree × Pol) × Pol) (d : Pol)
+    {sx12 sx2 sy12 sy2 sz12 sz2 ls : LogSummary}
+    (hhx1 : LogPolLe hx.1.2 sx12) (hhx2 : LogPolLe hx.2 sx2)
+    (hhy1 : LogPolLe hy.1.2 sy12) (hhy2 : LogPolLe hy.2 sy2)
+    (hhz1 : LogPolLe hz.1.2 sz12) (hhz2 : LogPolLe hz.2 sz2)
+    (hd : LogPolLe d ls) :
+    let r := QL.Named.Library.Texts.QL.Ctx.Three.binary.xdata hx hy hz d
+    LogPolPair2Le (QL.Named.Library.Poly.QL.PolyU.of_bd.xdata r.1 r.2)
+      (lThreeBinaryOfBdCap sx12 sx2 sy12 sy2 sz12 sz2 ls)
+      (lThreeBinaryOfBd2Cap sx2 sy2 sz2 ls) := by
+  refine ⟨(logPol_of_bd_three_binary hx hy hz d hhx1 hhx2 hhy1 hhy2 hhz1 hhz2 hd).p12, ?_⟩
+  have hraw2 :
+      let r := QL.Named.Library.Texts.QL.Ctx.Three.binary.xdata hx hy hz d
+      LogPolLe (QL.Named.Library.Poly.QL.PolyU.of_bd.xdata r.1 r.2).2
+        (lOfBd2Cap (lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2) ⟨4, 0, 0, 0, 1⟩) ls) := by
+    have hpvx := logPol_pol_val_xcore d hd
+    have hPv12 : LogPolLe (QL.Named.Library.Texts.QL.Poly.pol_val.xdata hx hy hz d).1.2
+        (lNatTer12Cap (lPolValXCore12Cap ls) sx12 sx2 sy12 sy2 sz12 sz2) :=
+      lpol_poly_le_12 hpvx.1
+        (lpol_give_12 (lpol_give_12 (lpol_give_12 lpol_bare_12 hhx1) hhy1) hhz1)
+        (lsubst_give (lsubst_give (lsubst_give (lsubst_bare _) hhx2) hhy2) hhz2)
+    have hPv2 : LogPolLe (QL.Named.Library.Texts.QL.Poly.pol_val.xdata hx hy hz d).2
+        (lNatTer2Cap (lPolValXCore2Cap ls) sx2 sy2 sz2) :=
+      lpol_poly_le_2 hpvx.2
+        (lsubst_give (lsubst_give (lsubst_give (lsubst_bare _) hhx2) hhy2) hhz2)
+    have hSub := lpol_nat_sub hPv12 hPv2 lpol_const_one_12 lpol_const_one_2
+    exact (lpol_of_bd hSub.1 hSub.2 hd).2
+  dsimp only [lThreeBinaryOfBd2Cap]
+  cases hble : Nat.ble (fastMax (fastMax sx2.tiers sy2.tiers) (fastMax sz2.tiers ls.tiers)) 3
+  · simp only [Bool.cond_false]; exact hraw2
+  · simp only [Bool.cond_true]
+    have ht := Nat.ble_eq.mp hble
+    simp only [fastMax_eq_max] at ht
+    exact hraw2.mono_le (lThreeBinaryOfBd2CapRaw_le_fast (by omega) (by omega) (by omega) (by omega))
+
 end QL.MLKEMn256

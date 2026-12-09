@@ -110,6 +110,79 @@ theorem logPolPair_pol_val_xcore (d : Pol) {ls : LogSummary} (hd : LogPolLe d ls
   let h := logPol_pol_val_xcore d hd
   ⟨h.1.mono_max_left, h.2.mono_max_right⟩
 
+/-! ### Split `LogPolPair2Le` wrappers (no `LogSummary.max` smashing of `.1.2` into `.2`) -/
+
+theorem logPolPair2_of_parts {x : (BinaryTree × Pol) × Pol} {s1 s2 : LogSummary}
+    (h1 : LogPolLe x.1.2 s1) (h2 : LogPolLe x.2 s2) :
+    LogPolPair2Le x s1 s2 :=
+  ⟨h1, h2⟩
+
+theorem logPolPair2_of_bd (a : (BinaryTree × Pol) × Pol) (b : Pol) {sa12 sa2 sb : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2) (hb : LogPolLe b sb) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.PolyU.of_bd.xdata a b)
+      (lOfBd12Cap sa12 sa2 sb) (lOfBd2Cap sa2 sb) :=
+  let h := lpol_of_bd ha1 ha2 hb
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_toPoly (a : (BinaryTree × Pol) × Pol) {sa12 sa2 : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.PolyU.toPoly.xdata a)
+      (lNatUn12Cap ⟨199, 14, 131, 256, 3⟩ sa12 sa2) (lToPoly2Cap sa2) :=
+  ⟨lpol_toPoly_12 ha1 ha2, lpol_toPoly_2 ha2⟩
+
+theorem logPolPair2_nat_mul (a b : (BinaryTree × Pol) × Pol) {sa12 sa2 sb12 sb2 : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2)
+    (hb1 : LogPolLe b.1.2 sb12) (hb2 : LogPolLe b.2 sb2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.nat_mul.xdata a b)
+      (lNatBin12Cap ⟨248, 18, 186, 256, 3⟩ sa12 sa2 sb12 sb2)
+      (lNatBin2Cap ⟨11, 3, 1, 256, 3⟩ sa2 sb2) :=
+  let h := lpol_nat_mul ha1 ha2 hb1 hb2
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_nat_pow (a b : (BinaryTree × Pol) × Pol) {sa12 sa2 sb12 sb2 : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2)
+    (hb1 : LogPolLe b.1.2 sb12) (hb2 : LogPolLe b.2 sb2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.nat_pow.xdata a b)
+      (lNatBin12Cap ⟨316, 15, 230, 256, 3⟩ sb12 sb2 sa12 sa2)
+      (lNatBin2Cap ⟨24, 5, 6, 256, 3⟩ sb2 sa2) :=
+  let h := lpol_nat_pow ha1 ha2 hb1 hb2
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_nat_sub (a b : (BinaryTree × Pol) × Pol) {sa12 sa2 sb12 sb2 : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2)
+    (hb1 : LogPolLe b.1.2 sb12) (hb2 : LogPolLe b.2 sb2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.nat_sub.xdata a b)
+      (lNatBin12Cap ⟨167, 18, 91, 256, 3⟩ sa12 sa2 sb12 sb2)
+      (lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ sa2 sb2) :=
+  let h := lpol_nat_sub ha1 ha2 hb1 hb2
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_nat_succ (a : (BinaryTree × Pol) × Pol) {sa12 sa2 : LogSummary}
+    (ha1 : LogPolLe a.1.2 sa12) (ha2 : LogPolLe a.2 sa2) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.nat_succ.xdata a)
+      (lNatUn12Cap ⟨137, 16, 90, 256, 3⟩ sa12 sa2)
+      (lNatUn2Cap ⟨11, 2, 1, 256, 3⟩ sa2) :=
+  let h := lpol_nat_succ ha1 ha2
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_un_const (c : ℕ) {ec : ℕ} (hc : c ≤ 2 ^ ec) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_const.xdata c)
+      (lUnConst12Cap ec) (lUnConst2Cap ec) :=
+  let h := lpol_un_const hc
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_un_const_xcore (c : ℕ) {ec : ℕ} (hc : c ≤ 2 ^ ec) :
+    LogPolPair2Le (QL.Named.Library.Poly.QL.Poly.un_const.xcore.xdata c)
+      (lUnConstXCore12Cap ec) (lUnConstXCore2Cap ec) :=
+  let h := lpol_un_const_xcore hc
+  ⟨h.1, h.2⟩
+
+theorem logPolPair2_pol_val_xcore (d : Pol) {ls : LogSummary} (hd : LogPolLe d ls) :
+    LogPolPair2Le (QL.Named.Library.Texts.QL.Poly.pol_val.xcore.xdata d)
+      (lPolValXCore12Cap ls) (lPolValXCore2Cap ls) :=
+  let h := logPol_pol_val_xcore d hd
+  ⟨h.1, h.2⟩
+
 def lUnaryExtStepCap (H : LogSummary → LogSummary) (ls : LogSummary) : LogSummary :=
   lUnaryExtOutCap (H (lExtArgCap ls)) ls.ed
 
@@ -421,74 +494,77 @@ partial def proveLogSubstForall (σ : Expr) : PolM ((Nat → LogSummary) × Expr
       | _ => throwError "proveLogSubstForall: unhandled subst term: {tv}")
   wrapForall resTv
 
-/-- Prove `∀ q, LogPolLe q ls → LogPolPairLe (h q) sOut` at concrete literal `ls`
-with `let`-memoization at every layer (zero higher-order WHNF duplication!). -/
+/-- Prove `∀ q, LogPolLe q ls → LogPolPair2Le (h q) s1 s2` at concrete literal `ls`
+with `let`-memoization at every layer (zero higher-order WHNF duplication, zero `.1.2 → .2` pollution!). -/
 partial def provePolUnaryAt (h : Expr) (ls : LogSummary) :
-    PolM (LogSummary × Expr) := do
+    PolM (LogSummary × LogSummary × Expr) := do
   if let some res := (← get).unaryPolCache[(h, lsKey ls)]? then return res
   let (hv, heq?) ← whnfPolWithEq h
   let lsExpr := mkLogSummaryExpr ls
-  let wrapResult (sOut : LogSummary) (fvHv : Expr) : PolM (LogSummary × Expr) := do
+  let wrapResult (s1 s2 : LogSummary) (fvHv : Expr) : PolM (LogSummary × LogSummary × Expr) := do
     match heq? with
     | none =>
       if hv != h then
-        modify fun st => { st with unaryPolCache := st.unaryPolCache.insert (h, lsKey ls) (sOut, fvHv) }
-      return (sOut, fvHv)
+        modify fun st => { st with unaryPolCache := st.unaryPolCache.insert (h, lsKey ls) (s1, s2, fvHv) }
+      return (s1, s2, fvHv)
     | some heq =>
-      let pfH := mkApp6 (mkConst ``logPolPair_unary_of_eq) h hv lsExpr (mkLogSummaryExpr sOut) heq fvHv
-      emitUnaryPolProof h ls sOut pfH
+      let pfH := mkApp7 (mkConst ``logPolPair2_unary_of_eq) h hv lsExpr (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) heq fvHv
+      emitUnaryPolProof h ls s1 s2 pfH
   if hv != h then
-    if let some (sOut, fvHv) := (← get).unaryPolCache[(hv, lsKey ls)]? then
-      return ← wrapResult sOut fvHv
+    if let some (s1, s2, fvHv) := (← get).unaryPolCache[(hv, lsKey ls)]? then
+      return ← wrapResult s1 s2 fvHv
   let fn := hv.getAppFn
   let args := hv.getAppArgs
-  let (sOut, fvHv) ←
+  let (s1, s2, fvHv) ←
     if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.of_sz.xdata && args.size == 1 then
       let d0 := args[0]!
       let (sd12, hd) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 d0))
       let sdExpr := mkLogSummaryExpr sd12
-      let sOut := lUnaryOfSzPolCap sd12 ls
+      let s1 := lUnaryOfSzPolCap sd12 ls
+      let s2 := lUnaryOfSzPol2CapFast ls
       let pf :=
         mkLambda `q .default (mkConst ``QL.Pol) <|
         mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-        mkApp6 (mkConst ``logPol_unary_of_sz) d0 (mkBVar 1) sdExpr lsExpr hd (mkBVar 0)
-      emitUnaryPolProof hv ls sOut pf
+        mkApp6 (mkConst ``logPolPair2_unary_of_sz) d0 (mkBVar 1) sdExpr lsExpr hd (mkBVar 0)
+      emitUnaryPolProof hv ls s1 s2 pf
     else if fn.isConstOf unaryDgsParsName && args.size == 0 then
       let sOut := lUnaryDgsParsPolCap ls
       let pf :=
         mkLambda `q .default (mkConst ``QL.Pol) <|
         mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-        mkApp3 (mkConst ``logPol_unary_dgsPars) (mkBVar 1) lsExpr (mkBVar 0)
-      emitUnaryPolProof hv ls sOut pf
+        mkApp3 (mkConst ``logPolPair2_unary_dgsPars) (mkBVar 1) lsExpr (mkBVar 0)
+      emitUnaryPolProof hv ls sOut sOut pf
     else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.sub.xdata && args.size == 1 then
       let h' := args[0]!
-      let (sH, hh') ← provePolUnaryAt h' ls
+      let (sH1, sH2, hh') ← provePolUnaryAt h' ls
       let pf :=
         mkLambda `q .default (mkConst ``QL.Pol) <|
         mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-        mkApp6 (mkConst ``logPolPair_unary_sub_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH) (mkBVar 0) hh'
-      emitUnaryPolProof hv ls sH pf
+        mkApp7 (mkConst ``logPolPair2_unary_sub_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) (mkBVar 0) hh'
+      emitUnaryPolProof hv ls sH1 sH2 pf
     else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata && args.size == 1 then
       let h' := args[0]!
       let sArg := lExtArgCap ls
-      let (sH, hh') ← provePolUnaryAt h' sArg
-      let sOut := lUnaryExtOutCap sH ls.ed
+      let (sH1, sH2, hh') ← provePolUnaryAt h' sArg
+      let s1 := lUnaryExtOutCap (LogSummary.max sH1 sH2) ls.ed
+      let s2 := lUnaryExt2Cap sH2 ls.ed
       let pf :=
         mkLambda `q .default (mkConst ``QL.Pol) <|
         mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-        mkApp6 (mkConst ``logPolPair_unary_ext_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH) (mkBVar 0) hh'
-      emitUnaryPolProof hv ls sOut pf
+        mkApp7 (mkConst ``logPolPair2_unary_ext_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) (mkBVar 0) hh'
+      emitUnaryPolProof hv ls s1 s2 pf
     else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.cons.xdata && args.size == 1 then
       let h' := args[0]!
       let sSub := lConsSelfCap ls
       let sArg := lExtArgCap sSub
-      let (sH, hh') ← provePolUnaryAt h' sArg
-      let sOut := lPolyULeSelfCap ⟨3, 0, 0, 0, 1⟩ (lUnaryExtOutCap sH sSub.ed)
+      let (sH1, sH2, hh') ← provePolUnaryAt h' sArg
+      let s1 := lPolyULeSelfCap ⟨3, 0, 0, 0, 1⟩ (lUnaryExtOutCap (LogSummary.max sH1 sH2) sSub.ed)
+      let s2 := lUnaryCons2Cap sH2 ls
       let pf :=
         mkLambda `q .default (mkConst ``QL.Pol) <|
         mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-        mkApp6 (mkConst ``logPolPair_unary_cons_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH) (mkBVar 0) hh'
-      emitUnaryPolProof hv ls sOut pf
+        mkApp7 (mkConst ``logPolPair2_unary_cons_at) h' (mkBVar 1) lsExpr (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) (mkBVar 0) hh'
+      emitUnaryPolProof hv ls s1 s2 pf
     else match hv with
       | .lam _ _ body _ =>
         let rec zetaBody : Expr → Expr
@@ -503,17 +579,19 @@ partial def provePolUnaryAt (h : Expr) (ls : LogSummary) :
           let cExpr := zb.getAppArgs[1]!
           if arg0.isApp && arg0.appArg! == .bvar 0 && !arg0.appFn!.hasLooseBVar 0 && !cExpr.hasLooseBVar 0 then
             let h' := arg0.appFn!
-            let (sH, hh') ← provePolUnaryAt h' ls
+            let (sH1, sH2, hh') ← provePolUnaryAt h' ls
+            let sHm := LogSummary.max sH1 sH2
             let (sc1, hc1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 cExpr))
-            let (sc2, hc2) ← proveLogSubst (.proj ``Prod 1 cExpr) sH.width
-            let sOut := lPolyULeOutCap sc1 sc2 sH
+            let (sc2, hc2) ← proveLogSubst (.proj ``Prod 1 cExpr) sHm.width
+            let s1 := lPolyULeOutCap sc1 sc2 sHm
+            let s2 := lSubstCap sH2 sc2
             let pf :=
               mkLambda `q .default (mkConst ``QL.Pol) <|
               mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-              mkAppN (mkConst ``logPolPair_unary_polyU_le_at)
-                #[h', cExpr, mkBVar 1, lsExpr, mkLogSummaryExpr sH, mkLogSummaryExpr sc1, mkLogSummaryExpr sc2,
-                  mkBVar 0, hc1, hc2, hh']
-            emitUnaryPolProof hv ls sOut pf
+              mkAppN (mkConst ``logPolPair2_unary_polyU_le_at)
+                #[h', cExpr, mkBVar 1, lsExpr, mkLogSummaryExpr sH1, mkLogSummaryExpr sH2,
+                  mkLogSummaryExpr sc1, mkLogSummaryExpr sc2, mkBVar 0, hc1, hc2, hh']
+            emitUnaryPolProof hv ls s1 s2 pf
           else throwError "provePolUnaryAt: unhandled PolyU.le lambda: {zb}"
         else if zb.getAppFn.isConstOf `QL.Named.Library.Poly.QL.PolyU.of_bd.xdata && zb.getAppNumArgs == 2 then
           let a1 := zb.getAppArgs[0]!
@@ -532,110 +610,121 @@ partial def provePolUnaryAt (h : Expr) (ls : LogSummary) :
                 let (sy2, hhy2) ← proveLogPol (.proj ``Prod 1 hy)
                 let (sz12, hhz1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 hz))
                 let (sz2, hhz2) ← proveLogPol (.proj ``Prod 1 hz)
-                let sOut := lThreeBinaryOfBdCap sx12 sx2 sy12 sy2 sz12 sz2 ls
+                let s1 := lThreeBinaryOfBdCap sx12 sx2 sy12 sy2 sz12 sz2 ls
+                let s2 := lThreeBinaryOfBd2Cap sx2 sy2 sz2 ls
                 let pf :=
                   mkLambda `q .default (mkConst ``QL.Pol) <|
                   mkLambda `hq .default (mkLogPolLeType (mkBVar 0) ls) <|
-                  mkAppN (mkConst ``logPol_of_bd_three_binary)
+                  mkAppN (mkConst ``logPolPair2_of_bd_three_binary)
                     #[hx, hy, hz, mkBVar 1,
                       mkLogSummaryExpr sx12, mkLogSummaryExpr sx2,
                       mkLogSummaryExpr sy12, mkLogSummaryExpr sy2,
                       mkLogSummaryExpr sz12, mkLogSummaryExpr sz2,
                       lsExpr, hhx1, hhx2, hhy1, hhy2, hhz1, hhz2, mkBVar 0]
-                emitUnaryPolProof hv ls sOut pf
+                emitUnaryPolProof hv ls s1 s2 pf
               else throwError "provePolUnaryAt: unhandled of_bd inner fn: {fv}"
             else throwError "provePolUnaryAt: unhandled of_bd lambda: {zb}"
           | _, _ => throwError "provePolUnaryAt: unhandled of_bd args: {zb}"
         else throwError "provePolUnaryAt: unhandled lambda: {hv}"
       | _ => throwError "provePolUnaryAt: unhandled base: {hv}"
-  wrapResult sOut fvHv
+  wrapResult s1 s2 fvHv
 
-/-- O(L) pair hook installed into `PolEvalMeta.pairHookRef` during fast runs. -/
-partial def fastPairHook (x : Expr) : PolM (Option (LogSummary × Expr)) := do
+/-- O(L) split pair hook installed into `PolEvalMeta.pairHookRef` during fast runs. -/
+partial def fastPairHook (x : Expr) : PolM (Option (LogSummary × LogSummary × Expr)) := do
   if let some res := (← get).pairCache[x]? then return some res
-  let provePair (a : Expr) : PolM (LogSummary × Expr) := do
+  let provePair (a : Expr) : PolM (LogSummary × LogSummary × Expr) := do
     if let some res := (← get).pairCache[a]? then return res
     let (av, heq?) ← whnfPolWithEq a
-    let (sOut, fvAv) ← do
+    let (s1, s2, fvAv) ← do
       if let some res ← fastPairHook av then pure res
       else
         let (s1, h1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 av))
         let (s2, h2) ← proveLogPol (.proj ``Prod 1 av)
-        let sOut := LogSummary.max s1 s2
-        let pf := mkApp5 (mkConst ``logPolPair_of_parts) av (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) h1 h2
-        emitPairProof av sOut pf
+        let pf := mkApp5 (mkConst ``logPolPair2_of_parts) av (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) h1 h2
+        emitPairProof av s1 s2 pf
     match heq? with
-    | none => return (sOut, fvAv)
+    | none => return (s1, s2, fvAv)
     | some heq =>
-      let pfA := mkApp5 (mkConst ``logPolPair_of_eq) a av (mkLogSummaryExpr sOut) heq fvAv
-      emitPairProof a sOut pfA
+      let pfA := mkApp6 (mkConst ``logPolPair2_of_eq) a av (mkLogSummaryExpr s1) (mkLogSummaryExpr s2) heq fvAv
+      emitPairProof a s1 s2 pfA
   let fn := x.getAppFn
   let args := x.getAppArgs
   if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_const.xcore.xdata && args.size == 1 then
     let c := args[0]!
     let (ec, hc) ← proveNatLogBound c
-    let sOut := lUnConstXCorePairCap ec
-    let pf := mkApp3 (mkConst ``logPolPair_un_const_xcore) c (mkNatLit ec) hc
-    return some (← emitPairProof x sOut pf)
+    let s1 := lUnConstXCore12Cap ec
+    let s2 := lUnConstXCore2Cap ec
+    let pf := mkApp3 (mkConst ``logPolPair2_un_const_xcore) c (mkNatLit ec) hc
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_const.xdata && args.size == 1 then
     let c := args[0]!
     let (ec, hc) ← proveNatLogBound c
-    let sOut := lUnConstPairCap ec
-    let pf := mkApp3 (mkConst ``logPolPair_un_const) c (mkNatLit ec) hc
-    return some (← emitPairProof x sOut pf)
+    let s1 := lUnConst12Cap ec
+    let s2 := lUnConst2Cap ec
+    let pf := mkApp3 (mkConst ``logPolPair2_un_const) c (mkNatLit ec) hc
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_pow.xcore.xdata && args.size == 1 then
     let k := args[0]!
     let (ek, hk) ← proveNatLogBound k
-    let sOut := lUnPowXCoreCap ek
-    let pf := mkApp3 (mkConst ``logPolPair_un_pow_xcore_le) k (mkNatLit ek) hk
-    return some (← emitPairProof x sOut pf)
+    let s1 := lUnPowXCoreCap ek
+    let s2 := lUnPowXCore2Cap ek
+    let pf := mkApp3 (mkConst ``logPolPair2_un_pow_xcore_le) k (mkNatLit ek) hk
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_pow.xdata && args.size == 2 then
     let a := args[0]!
     let c := args[1]!
-    let (sA, hA) ← provePair a
+    let (sA1, sA2, hA) ← provePair a
     let (ec, hc) ← proveNatLogBound c
-    let sOut := lUnPowCap sA ec
-    let pf := mkApp6 (mkConst ``logPolPair_un_pow) a (mkLogSummaryExpr sA) hA c (mkNatLit ec) hc
-    return some (← emitPairProof x sOut pf)
+    let s1 := lUnPowCap (LogSummary.max sA1 sA2) ec
+    let s2 := lUnPow2Cap sA2 ec
+    let pf := mkApp7 (mkConst ``logPolPair2_un_pow) a (mkLogSummaryExpr sA1) (mkLogSummaryExpr sA2) hA c (mkNatLit ec) hc
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_add.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
-    let (sA, hA) ← provePair a
-    let (sB, hB) ← provePair b
-    let sOut := lUnAddCap sA sB
-    let pf := mkApp6 (mkConst ``logPolPair_un_add) a b (mkLogSummaryExpr sA) (mkLogSummaryExpr sB) hA hB
-    return some (← emitPairProof x sOut pf)
+    let (sA1, sA2, hA) ← provePair a
+    let (sB1, sB2, hB) ← provePair b
+    let s1 := lUnAddCap (LogSummary.max sA1 sA2) (LogSummary.max sB1 sB2)
+    let s2 := lAddCap sA2 sB2
+    let pf := mkAppN (mkConst ``logPolPair2_un_add)
+      #[a, b, mkLogSummaryExpr sA1, mkLogSummaryExpr sA2, mkLogSummaryExpr sB1, mkLogSummaryExpr sB2, hA, hB]
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_mul.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
-    let (sA, hA) ← provePair a
-    let (sB, hB) ← provePair b
-    let sOut := lUnMulCap sA sB
-    let pf := mkApp6 (mkConst ``logPolPair_un_mul) a b (mkLogSummaryExpr sA) (mkLogSummaryExpr sB) hA hB
-    return some (← emitPairProof x sOut pf)
+    let (sA1, sA2, hA) ← provePair a
+    let (sB1, sB2, hB) ← provePair b
+    let s1 := lUnMulCap (LogSummary.max sA1 sA2) (LogSummary.max sB1 sB2)
+    let s2 := lUnMul2Cap sA2 sB2
+    let pf := mkAppN (mkConst ``logPolPair2_un_mul)
+      #[a, b, mkLogSummaryExpr sA1, mkLogSummaryExpr sA2, mkLogSummaryExpr sB1, mkLogSummaryExpr sB2, hA, hB]
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.un_succ.xdata && args.size == 1 then
     let a := args[0]!
-    let (sA, hA) ← provePair a
-    let sOut := lUnSuccCap sA
-    let pf := mkApp3 (mkConst ``logPolPair_un_succ) a (mkLogSummaryExpr sA) hA
-    return some (← emitPairProof x sOut pf)
+    let (sA1, sA2, hA) ← provePair a
+    let s1 := lUnSuccCap (LogSummary.max sA1 sA2)
+    let s2 := lAddCap ⟨0, 0, 0, 0, 1⟩ sA2
+    let pf := mkApp4 (mkConst ``logPolPair2_un_succ) a (mkLogSummaryExpr sA1) (mkLogSummaryExpr sA2) hA
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.PolyU.of_bd.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
     let (sa12, ha1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 a))
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
     let (sb, hb) ← proveLogPol b
-    let sOut := lOfBdPairCap sa12 sa2 sb
-    let pf := mkAppN (mkConst ``logPolPair_of_bd)
+    let s1 := lOfBd12Cap sa12 sa2 sb
+    let s2 := lOfBd2Cap sa2 sb
+    let pf := mkAppN (mkConst ``logPolPair2_of_bd)
       #[a, b, mkLogSummaryExpr sa12, mkLogSummaryExpr sa2, mkLogSummaryExpr sb, ha1, ha2, hb]
-    return some (← emitPairProof x sOut pf)
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.PolyU.toPoly.xdata && args.size == 1 then
     let a := args[0]!
     let (sa12, ha1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 a))
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
-    let sOut := lToPolyPairCap sa12 sa2
-    let pf := mkApp5 (mkConst ``logPolPair_toPoly) a (mkLogSummaryExpr sa12) (mkLogSummaryExpr sa2) ha1 ha2
-    return some (← emitPairProof x sOut pf)
+    let s1 := lNatUn12Cap ⟨199, 14, 131, 256, 3⟩ sa12 sa2
+    let s2 := lToPoly2Cap sa2
+    let pf := mkApp5 (mkConst ``logPolPair2_toPoly) a (mkLogSummaryExpr sa12) (mkLogSummaryExpr sa2) ha1 ha2
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.nat_mul.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
@@ -643,10 +732,11 @@ partial def fastPairHook (x : Expr) : PolM (Option (LogSummary × Expr)) := do
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
     let (sb12, hb1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 b))
     let (sb2, hb2) ← proveLogPol (.proj ``Prod 1 b)
-    let sOut := lNatMulPairCap sa12 sa2 sb12 sb2
-    let pf := mkAppN (mkConst ``logPolPair_nat_mul)
+    let s1 := lNatBin12Cap ⟨248, 18, 186, 256, 3⟩ sa12 sa2 sb12 sb2
+    let s2 := lNatBin2Cap ⟨11, 3, 1, 256, 3⟩ sa2 sb2
+    let pf := mkAppN (mkConst ``logPolPair2_nat_mul)
       #[a, b, mkLogSummaryExpr sa12, mkLogSummaryExpr sa2, mkLogSummaryExpr sb12, mkLogSummaryExpr sb2, ha1, ha2, hb1, hb2]
-    return some (← emitPairProof x sOut pf)
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.nat_pow.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
@@ -654,10 +744,11 @@ partial def fastPairHook (x : Expr) : PolM (Option (LogSummary × Expr)) := do
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
     let (sb12, hb1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 b))
     let (sb2, hb2) ← proveLogPol (.proj ``Prod 1 b)
-    let sOut := lNatPowPairCap sa12 sa2 sb12 sb2
-    let pf := mkAppN (mkConst ``logPolPair_nat_pow)
+    let s1 := lNatBin12Cap ⟨316, 15, 230, 256, 3⟩ sb12 sb2 sa12 sa2
+    let s2 := lNatBin2Cap ⟨24, 5, 6, 256, 3⟩ sb2 sa2
+    let pf := mkAppN (mkConst ``logPolPair2_nat_pow)
       #[a, b, mkLogSummaryExpr sa12, mkLogSummaryExpr sa2, mkLogSummaryExpr sb12, mkLogSummaryExpr sb2, ha1, ha2, hb1, hb2]
-    return some (← emitPairProof x sOut pf)
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.nat_sub.xdata && args.size == 2 then
     let a := args[0]!
     let b := args[1]!
@@ -665,63 +756,69 @@ partial def fastPairHook (x : Expr) : PolM (Option (LogSummary × Expr)) := do
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
     let (sb12, hb1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 b))
     let (sb2, hb2) ← proveLogPol (.proj ``Prod 1 b)
-    let sOut := lNatSubPairCap sa12 sa2 sb12 sb2
-    let pf := mkAppN (mkConst ``logPolPair_nat_sub)
+    let s1 := lNatBin12Cap ⟨167, 18, 91, 256, 3⟩ sa12 sa2 sb12 sb2
+    let s2 := lNatBin2Cap ⟨27, 5, 8, 256, 3⟩ sa2 sb2
+    let pf := mkAppN (mkConst ``logPolPair2_nat_sub)
       #[a, b, mkLogSummaryExpr sa12, mkLogSummaryExpr sa2, mkLogSummaryExpr sb12, mkLogSummaryExpr sb2, ha1, ha2, hb1, hb2]
-    return some (← emitPairProof x sOut pf)
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Poly.QL.Poly.nat_succ.xdata && args.size == 1 then
     let a := args[0]!
     let (sa12, ha1) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 a))
     let (sa2, ha2) ← proveLogPol (.proj ``Prod 1 a)
-    let sOut := lNatSuccPairCap sa12 sa2
-    let pf := mkApp5 (mkConst ``logPolPair_nat_succ) a (mkLogSummaryExpr sa12) (mkLogSummaryExpr sa2) ha1 ha2
-    return some (← emitPairProof x sOut pf)
+    let s1 := lNatUn12Cap ⟨137, 16, 90, 256, 3⟩ sa12 sa2
+    let s2 := lNatUn2Cap ⟨11, 2, 1, 256, 3⟩ sa2
+    let pf := mkApp5 (mkConst ``logPolPair2_nat_succ) a (mkLogSummaryExpr sa12) (mkLogSummaryExpr sa2) ha1 ha2
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Texts.QL.Poly.pol_val.xcore.xdata && args.size == 1 then
     let d := args[0]!
     let (ls, hd) ← proveLogPol d
-    let sOut := lPolValXCorePairCap ls
-    let pf := mkApp3 (mkConst ``logPolPair_pol_val_xcore) d (mkLogSummaryExpr ls) hd
-    return some (← emitPairProof x sOut pf)
+    let s1 := lPolValXCore12Cap ls
+    let s2 := lPolValXCore2Cap ls
+    let pf := mkApp3 (mkConst ``logPolPair2_pol_val_xcore) d (mkLogSummaryExpr ls) hd
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.of_sz.xdata && args.size == 2 then
     let d0 := args[0]!
     let p := args[1]!
     let (sd12, hd) ← proveLogPol (.proj ``Prod 1 (.proj ``Prod 0 d0))
     let (ls, hp) ← proveLogPol p
-    let sOut := lUnaryOfSzPolCap sd12 ls
-    let pf := mkApp6 (mkConst ``logPol_unary_of_sz) d0 p (mkLogSummaryExpr sd12) (mkLogSummaryExpr ls) hd hp
-    return some (← emitPairProof x sOut pf)
+    let s1 := lUnaryOfSzPolCap sd12 ls
+    let s2 := lUnaryOfSzPol2CapFast ls
+    let pf := mkApp6 (mkConst ``logPolPair2_unary_of_sz) d0 p (mkLogSummaryExpr sd12) (mkLogSummaryExpr ls) hd hp
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf unaryDgsParsName && args.size == 1 then
     let p := args[0]!
     let (ls, hp) ← proveLogPol p
     let sOut := lUnaryDgsParsPolCap ls
-    let pf := mkApp3 (mkConst ``logPol_unary_dgsPars) p (mkLogSummaryExpr ls) hp
-    return some (← emitPairProof x sOut pf)
+    let pf := mkApp3 (mkConst ``logPolPair2_unary_dgsPars) p (mkLogSummaryExpr ls) hp
+    return some (← emitPairProof x sOut sOut pf)
   else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.sub.xdata && args.size == 2 then
     let h := args[0]!
     let p := args[1]!
     let (ls, hp) ← proveLogPol p
-    let (sH, hh) ← provePolUnaryAt h ls
-    let pf := mkApp6 (mkConst ``logPolPair_unary_sub_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH) hp hh
-    return some (← emitPairProof x sH pf)
+    let (sH1, sH2, hh) ← provePolUnaryAt h ls
+    let pf := mkApp7 (mkConst ``logPolPair2_unary_sub_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) hp hh
+    return some (← emitPairProof x sH1 sH2 pf)
   else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.ext.xdata && args.size == 2 then
     let h := args[0]!
     let p := args[1]!
     let (ls, hp) ← proveLogPol p
     let sArg := lExtArgCap ls
-    let (sH, hh) ← provePolUnaryAt h sArg
-    let sOut := lUnaryExtOutCap sH ls.ed
-    let pf := mkApp6 (mkConst ``logPolPair_unary_ext_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH) hp hh
-    return some (← emitPairProof x sOut pf)
+    let (sH1, sH2, hh) ← provePolUnaryAt h sArg
+    let s1 := lUnaryExtOutCap (LogSummary.max sH1 sH2) ls.ed
+    let s2 := lUnaryExt2Cap sH2 ls.ed
+    let pf := mkApp7 (mkConst ``logPolPair2_unary_ext_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) hp hh
+    return some (← emitPairProof x s1 s2 pf)
   else if fn.isConstOf `QL.Named.Library.Texts.QL.Ctx.Unary.cons.xdata && args.size == 2 then
     let h := args[0]!
     let p := args[1]!
     let (ls, hp) ← proveLogPol p
     let sSub := lConsSelfCap ls
     let sArg := lExtArgCap sSub
-    let (sH, hh) ← provePolUnaryAt h sArg
-    let sOut := lPolyULeSelfCap ⟨3, 0, 0, 0, 1⟩ (lUnaryExtOutCap sH sSub.ed)
-    let pf := mkApp6 (mkConst ``logPolPair_unary_cons_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH) hp hh
-    return some (← emitPairProof x sOut pf)
+    let (sH1, sH2, hh) ← provePolUnaryAt h sArg
+    let s1 := lPolyULeSelfCap ⟨3, 0, 0, 0, 1⟩ (lUnaryExtOutCap (LogSummary.max sH1 sH2) sSub.ed)
+    let s2 := lUnaryCons2Cap sH2 ls
+    let pf := mkApp7 (mkConst ``logPolPair2_unary_cons_at) h p (mkLogSummaryExpr ls) (mkLogSummaryExpr sH1) (mkLogSummaryExpr sH2) hp hh
+    return some (← emitPairProof x s1 s2 pf)
   else
     return none
 
