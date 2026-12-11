@@ -19,20 +19,18 @@ Establishes two kernel-verified, bignum-free, unconditional resource upgrades fo
 `J = 5 / 5 / 11` NIST FIPS 203 ML-KEM-512 / 768 / 1024 solver at literal `n = 256, q = 3329`:
 
 1. **Sharp Concrete Qubit Count on `smallJKeyFinder` (`smallJKeyFinder_uses_and_solves_concrete_qubits`)**:
-   Using `ancillas_host` (`6 * (K + 1) * (R + 1)`), tightens the qubit certificate of
-   `smallJKeyFinder` itself (`smallJKeyFinderData.1.long.withCoin`) from `T = 2 ^ (2 ^ 7062)`
-   down to:
-   - `qubits := 2 ^ (2 ^ 7051)` (`= T ^ (1 / 2048)`, a 2048× reduction in the exponent!).
+   Uses `ancillas_host` (`6 * (K + 1) * (R + 1)`) to bound the qubit count of
+   `smallJKeyFinderData.1.long.withCoin` by `2 ^ (2 ^ 462)`.
 
 2. **All-Five-Field Concrete Certificate Including Strictly Finite Coherent Gate Depth
    (`smallJUnitaryKeyFinder` & `smallJUnitaryKeyFinder_uses_and_solves_concrete`)**:
    Compiles the **exact same extracted `Machine.Source` (`smallJKeyFinderData.1`)** through the
    measurement-free episodic player `longUnitary` (`LongPlayerDepth.lean`), certifying all five
    `Crypto.Prog.Uses` fields explicitly and finitely with zero re-extraction:
-   - `time   := 2 ^ (2 ^ 7062)`
-   - `qubits := 2 ^ (2 ^ 7051)` (`T ^ (1 / 2048)`)
-   - `space  := 2 ^ (2 ^ 7062)`
-   - `depth  := 2 ^ (2 ^ 7050)` (**strictly finite coherent gate depth**, `T ^ (1 / 4096)`!)
+   - `time   := 2 ^ (2 ^ 462)`
+   - `qubits := 2 ^ (2 ^ 462)`
+   - `space  := 2 ^ (2 ^ 462)`
+   - `depth  := 2 ^ (2 ^ 461)`
    - `queries := 0`
    together with `SolvesAllInstancesButFraction` (`fraction = 2 ^ (-(256 : ℝ) / 2 ^ 6) = 1/16`,
    `successProb ≥ 2/3`) across `ML-KEM-512`, `ML-KEM-768`, and `ML-KEM-1024`.
@@ -619,27 +617,31 @@ private theorem qubits_le_sym {a1 a2 ts L D k1 k2 kL pL kd kc : ℕ}
     _ = 2 ^ (6 + 2 * (2 ^ k1 + 2 ^ kd + 2)) := by rw [← pow_mul, mul_comm _ 2, ← pow_add]
     _ ≤ 2 ^ (2 ^ kc) := Nat.pow_le_pow_right two_pos hexp
 
-/-- Concrete finite coherent gate depth upper bound: `2 ^ (j + 2) ≤ 2 ^ (2 ^ 7050)`. -/
+/-- Concrete finite coherent gate depth upper bound: `2 ^ (j + 2) ≤ 2 ^ (2 ^ 461)`. -/
 theorem smallJ_depth_le_concrete {r : ℕ} (hr : r ≤ 4) :
     let s := smallJKeyFinderData.1
     let L := Machine.level 100 3528 1 256 r
     let j := (2 ^ s.a.1 * (L + 2) ^ (s.a.2 + 1) + (3 * textSize (hosted s.code) + 5)).log2 + 1
-    2 ^ (j + 2) ≤ 2 ^ (2 ^ 7050) :=
-  depth_le_sym (pL := 65536) (kd := 4017)
-    smallJKeyFinderData_a1_le
+    2 ^ (j + 2) ≤ 2 ^ (2 ^ 461) := by
+  have hA1 : smallJKeyFinderData.1.a.1 ≤ 2 ^ 460 :=
+    le_trans smallJKeyFinderData_a1_le (Nat.pow_le_pow_right (by omega) (by decide))
+  exact depth_le_sym (pL := 65536) (kd := 451)
+    hA1
     smallJKeyFinderData_a2_le
     (smallJ_level_add_two_le hr)
     (textSize_le_of_depth_le smallJKeyFinderData_code_depth_le)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
-/-- Concrete sharp qubit upper bound: `6 * (2 ^ (j + 1) + 1) * (2 ^ j + L + 1) ≤ 2 ^ (2 ^ 7051)`. -/
+/-- Concrete sharp qubit upper bound: `6 * (2 ^ (j + 1) + 1) * (2 ^ j + L + 1) ≤ 2 ^ (2 ^ 462)`. -/
 theorem smallJ_qubits_le_concrete {r : ℕ} (hr : r ≤ 4) :
     let s := smallJKeyFinderData.1
     let L := Machine.level 100 3528 1 256 r
     let j := (2 ^ s.a.1 * (L + 2) ^ (s.a.2 + 1) + (3 * textSize (hosted s.code) + 5)).log2 + 1
-    6 * (2 ^ (j + 1) + 1) * (2 ^ j + L + 1) ≤ 2 ^ (2 ^ 7051) :=
-  qubits_le_sym (pL := 65536) (kd := 4017)
-    smallJKeyFinderData_a1_le
+    6 * (2 ^ (j + 1) + 1) * (2 ^ j + L + 1) ≤ 2 ^ (2 ^ 462) := by
+  have hA1 : smallJKeyFinderData.1.a.1 ≤ 2 ^ 460 :=
+    le_trans smallJKeyFinderData_a1_le (Nat.pow_le_pow_right (by omega) (by decide))
+  exact qubits_le_sym (pL := 65536) (kd := 451)
+    hA1
     smallJKeyFinderData_a2_le
     (smallJ_level_add_two_le hr)
     (textSize_le_of_depth_le smallJKeyFinderData_code_depth_le)
@@ -651,13 +653,13 @@ private theorem enat_le_of_nat_le {a b : ℕ} (h : a ≤ b) : (a : ℕ∞) ≤ (
   Nat.cast_le.mpr h
 
 /-- **Upgrade 1 — Sharp Concrete Qubits on `smallJKeyFinder`**:
-Certifies `qubits := 2 ^ (2 ^ 7051)` (`= T ^ (1 / 2048)`) directly on the original
-`smallJKeyFinder` (`smallJKeyFinderData.1.long.withCoin`), alongside `time = space = 2 ^ (2 ^ 7062)`
+Certifies `qubits := 2 ^ (2 ^ 462)` directly on the original
+`smallJKeyFinder` (`smallJKeyFinderData.1.long.withCoin`), alongside `time = space = 2 ^ (2 ^ 462)`
 and `queries := 0`, across all three FIPS 203 ML-KEM sets at `n = 256, q = 3329`. -/
 theorem smallJKeyFinder_uses_and_solves_concrete_qubits :
     ∀ p ∈ parameterSets,
-      let T : ℕ := 2 ^ (2 ^ 7062)
-      let Q : ℕ := 2 ^ (2 ^ 7051)
+      let T : ℕ := 2 ^ (2 ^ 462)
+      let Q : ℕ := 2 ^ (2 ^ 462)
       smallJKeyFinder.Uses (keyRecovery p 256 3329).ar.withCoin [256, p.rank]
         { time := T, qubits := Q, space := T, queries := 0 } Option.isSome ∧
       smallJKeyFinder.SolvesAllInstancesButFraction (keyRecovery p 256 3329)
@@ -679,7 +681,7 @@ theorem smallJKeyFinder_uses_and_solves_concrete_qubits :
   have hsize : s.level.size ≤ 250 := by
     rw [hlev]
     exact (Par.size_level ..).trans (by decide)
-  have hN : timeCoef (textSize (hosted s.code)) s.a 250 1 * timeAt s.a L ≤ 2 ^ (2 ^ 7062) := by
+  have hN : timeCoef (textSize (hosted s.code)) s.a 250 1 * timeAt s.a L ≤ 2 ^ (2 ^ 462) := by
     have hmul : timeCoef (textSize (hosted s.code)) s.a 250 1 * timeAt s.a L ≤
         (timeCoef (textSize (hosted s.code)) s.a 250 1 + 1) * timeAt s.a L :=
       Nat.mul_le_mul_right _ (Nat.le_succ _)
@@ -694,7 +696,7 @@ theorem smallJKeyFinder_uses_and_solves_concrete_qubits :
     exact (hmul.trans (hquasi.trans hq2)).trans smallJKeyFinder_time_le_concrete
   have hq_exact := long_qubitsWithin_exact s hinf heval hbelow hsize hN
   have hq_conc : smallJKeyFinder.QubitsWithin (keyRecovery p 256 3329).ar.withCoin [256, p.rank]
-      ((2 ^ (2 ^ 7051) : ℕ) : ℕ∞) := by
+      ((2 ^ (2 ^ 462) : ℕ) : ℕ∞) := by
     intro O R l fuel r hr
     exact le_trans (hq_exact O R l fuel r hr) (enat_le_of_nat_le (smallJ_qubits_le_concrete hr4))
   exact ⟨Prog.Uses.intro huses.time hq_conc huses.space huses.queries huses.depth, hsolves⟩
@@ -1097,17 +1099,17 @@ private theorem smallJKeyFinderExponent_eq_snd : smallJKeyFinderExponent = small
 For the closed, explicit, unconditional `Minimal.QuantumProgram` `smallJUnitaryKeyFinder`
 (`(longUnitary smallJKeyFinderData.1).withCoin`), across all three NIST FIPS 203 parameter sets
 (`ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`) at literal `n = 256, q = 3329`:
-- `time   := 2 ^ (2 ^ 7062)`
-- `qubits := 2 ^ (2 ^ 7051)` (`T ^ (1 / 2048)`)
-- `space  := 2 ^ (2 ^ 7062)`
-- `depth  := 2 ^ (2 ^ 7050)` (**strictly finite coherent gate depth**, `T ^ (1 / 4096)`!)
+- `time   := 2 ^ (2 ^ 462)`
+- `qubits := 2 ^ (2 ^ 462)`
+- `space  := 2 ^ (2 ^ 462)`
+- `depth  := 2 ^ (2 ^ 461)`
 - `queries := 0`
 AND `SolvesAllInstancesButFraction` (`fraction = 2 ^ (-(256 : ℝ) / 2 ^ 6) = 1/16`, `successProb ≥ 2/3`). -/
 theorem smallJUnitaryKeyFinder_uses_and_solves_concrete :
     ∀ p ∈ parameterSets,
-      let T : ℕ := 2 ^ (2 ^ 7062)
-      let Q : ℕ := 2 ^ (2 ^ 7051)
-      let D : ℕ := 2 ^ (2 ^ 7050)
+      let T : ℕ := 2 ^ (2 ^ 462)
+      let Q : ℕ := 2 ^ (2 ^ 462)
+      let D : ℕ := 2 ^ (2 ^ 461)
       smallJUnitaryKeyFinder.Uses (keyRecovery p 256 3329).ar.withCoin [256, p.rank]
         { time := T, qubits := Q, space := T, depth := D, queries := 0 } Option.isSome ∧
       smallJUnitaryKeyFinder.SolvesAllInstancesButFraction (keyRecovery p 256 3329)
@@ -1144,7 +1146,7 @@ theorem smallJUnitaryKeyFinder_uses_and_solves_concrete :
     (4 * 25)
     (8 * max (max (max (2 + 2 + 1) (2 * 5 - 1))
       (max (max (3 + 3 + 1) (2 * 5 - 1)) (max (4 + 4 + 1) (2 * 11 - 1)))) 2 ^ 2)
-    (2 ^ (2 ^ 7062)) (2 ^ (2 ^ 7051)) (2 ^ (2 ^ 7050))
+    (2 ^ (2 ^ 462)) (2 ^ (2 ^ 462)) (2 ^ (2 ^ 461))
     (by decide) (by decide)
     (pow_mul_le_of_eq smallJKeyFinderExponent_eq_snd smallJKeyFinder_time_le_concrete)
     (fun r hr => smallJ_qubits_le_concrete hr)

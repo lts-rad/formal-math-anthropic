@@ -1939,6 +1939,51 @@ private partial def insertBalancedAndProjs (items : Array (FVarId × Expr × Exp
     let m1 := insertBalancedAndProjs items lo mid (.proj ``And 0 cur) constMap
     insertBalancedAndProjs items mid hi (.proj ``And 1 cur) m1
 
+/-- Keep precisely the unexported bindings in this interval needed by a later
+slice (including the final body). Dependencies precede their users, so one
+backward pass propagates reachability through unexported bindings. -/
+private def retireSlice (kept : Array LetEntry) (idxOf : Std.HashMap FVarId Nat)
+    (lastUse : Array Nat) (exported : Std.HashMap FVarId Expr) (lo hi : Nat) :
+    Array LetEntry := Id.run do
+  let mut kept := kept
+  let mut needed : Std.HashSet Nat := {}
+  for offset in [:hi - lo] do
+    let i := hi - 1 - offset
+    let b := kept[i]!
+    if !exported.contains b.fvar && (lastUse[i]! >= hi || needed.contains i) then
+      for fid in vCollectFVars (vCollectFVars #[] b.type) b.val do
+        if let some dep := idxOf[fid]? then
+          if dep >= lo then needed := needed.insert dep
+    else
+      kept := kept.set! i default
+  return kept
+
+/-- Imported constants and projections indexed by position in the live proof DAG.
+All proofs referred to here have already been accepted as declarations. -/
+structure SliceCheckpoint where
+  key : Name
+  liveEntries : Nat
+  completedCuts : Nat
+  lastCut : Nat
+  defs : Nat
+  constants : Array (Nat × Expr)
+  deriving Inhabited
+
+private def rememberCheckpoint (s : NameMap SliceCheckpoint) (c : SliceCheckpoint) :=
+  match s.find? c.key with
+  | some prev => if prev.lastCut > c.lastCut then s else s.insert c.key c
+  | none => s.insert c.key c
+
+initialize sliceCheckpoints : SimplePersistentEnvExtension SliceCheckpoint (NameMap SliceCheckpoint) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := rememberCheckpoint
+    addImportedFn := mkStateFromImportedEntries rememberCheckpoint {} }
+
+inductive SliceResult where
+  | complete (proof : Expr) (live emitted chunks : Nat)
+  | saved (completed total : Nat)
+  deriving Inhabited
+
 /-- Topological slice-frontier chunker for `VecRunner`: partitions the `m`-node proof DAG into
 sequential slices of `~sliceStep` live entries at minimum-frontier closed cuts (`openCross == 0`).
 At each cut:
@@ -1949,16 +1994,21 @@ At each cut:
    `Expr.proj ``And 0/1` projections!
 Every slice permanently retires 100% of its entries and frees Lean's C++ kernel cache upon return,
 keeping peak RSS flat (~15–17 GB) even on 5.7M-entry shared DAGs! -/
-def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
-    (sliceStep : Nat := 25000) :
-    MetaM (Expr × Nat × Nat × Nat) := do
+def checkVecSlices (entries : Array LetEntry) (body : Expr)
+    (sliceStep : Nat) (key : Name := .anonymous) (throughPercent : Nat := 100) :
+    MetaM SliceResult := do
+  unless 0 < throughPercent && throughPercent <= 100 do
+    throwError "slice percentage must be between 1 and 100"
   let tP0 ← IO.monoMsNow
+  let entryCount := entries.size
   -- Pass 1: global backward liveness from `body`, then drop `keptRev`/`refCount` immediately!
   let (kept, fvarToIdx, singleUse, m) := Id.run do
     let mut refCount : Std.HashMap FVarId Nat := vCountFVars {} false body
     let mut keptRev : Array LetEntry := #[]
-    for i in [:entries.size] do
-      let b := entries[entries.size - 1 - i]!
+    let mut remaining := entries
+    for _ in [:entryCount] do
+      let b := remaining.back!
+      remaining := remaining.pop
       if refCount.getD b.fvar 0 > 0 then
         keptRev := keptRev.push b
         refCount := vCountFVars (vCountFVars refCount false b.type) false b.val
@@ -1973,11 +2023,11 @@ def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
       fvarToIdx := fvarToIdx.insert b.fvar j
     (kept, fvarToIdx, singleUse, m)
   let tP1 ← IO.monoMsNow
-  traceLog s!"[vsliced] pass1 done in {tP1 - tP0}ms: totalLive={m} (entries={entries.size})"
-  if m <= sliceStep + 8000 then
+  traceLog s!"[vsliced] pass1 done in {tP1 - tP0}ms: totalLive={m} (entries={entryCount})"
+  if m <= sliceStep + 8000 && throughPercent == 100 then
     let (pf, lc, ec, _) := vWrapConeDepthOnly kept fvarToIdx body {} 64
     traceLog s!"[vsliced] single-shot totalLive={m} emit={ec}"
-    return (pf, lc, ec, 0)
+    return .complete pf lc ec 0
   -- Pass 2: O(m) zero-allocation `hasOpenFVar` + `lastUse` sweep-line to find minimum-frontier cuts!
   let (hasOpen, lastUse, cuts) := Id.run do
     let mut hasOpen : Array Bool := Array.replicate m false
@@ -2035,14 +2085,22 @@ def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
       let s := b.name.toString
       match (stripLams 4 b.val).getAppFn with
       | .const nm _ =>
-        if nm == ``VecSubstLe.of_bounds_trans || nm == ``VecSubstLe.of_trans then 2000
-        else if nm == ``vecPair2_unary_polyU_le_at then 1000
-        else if nm == ``treeDepthOf_unary_polyU_le_vec_at then 500
+        if nm == ``VecSubstLe.of_bounds_trans || nm == ``VecSubstLe.of_trans ||
+           nm == `QL.MLKEMn256.VecNatSubstLe.of_bounds_trans || nm == `QL.MLKEMn256.VecNatSubstLe.of_trans then 2000
+        else if nm == ``vecPair2_unary_polyU_le_at || nm == `QL.MLKEMn256.vnPair2_unary_polyU_le_at ||
+                nm == `QL.MLKEMn256.vnPair2_un_pow || nm == `QL.MLKEMn256.vnPair2_un_pow_xcore ||
+                nm == `QL.MLKEMn256.vnPair2_pol_val_xcore then 1000
+        else if nm == ``treeDepthOf_unary_polyU_le_vec_at || nm == `QL.MLKEMn256.treeDepthOf_unary_polyU_le_vn_at then 500
         else if nm == ``VecLogPolLe.of_pbd_via || nm == ``VecLogPolLe.of_pbd_of_fiber ||
-                nm == ``VecLogPolLe.of_pbd_pol_val then 400
+                nm == ``VecLogPolLe.of_pbd_pol_val ||
+                nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_via || nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_of_fiber ||
+                nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_pol_val then 400
         else if nm == ``VecLogPolLe.of_pbd_le || nm == ``VecLogPolLe.of_pbd_along ||
-                nm == ``VecLogPolLe.of_pbd_of_bounds || nm == ``VecLogPolLe.of_subst then 150
-        else if nm == ``VecSubstLe.of_bounds_of_sz || nm == ``VecSubstLe.of_bounds_same then 150
+                nm == ``VecLogPolLe.of_pbd_of_bounds || nm == ``VecLogPolLe.of_subst ||
+                nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_le || nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_along ||
+                nm == `QL.MLKEMn256.VecNatPolLe.of_pbd_of_bounds || nm == `QL.MLKEMn256.VecNatPolLe.of_subst then 150
+        else if nm == ``VecSubstLe.of_bounds_of_sz || nm == ``VecSubstLe.of_bounds_same ||
+                nm == `QL.MLKEMn256.VecNatSubstLe.of_bounds_of_sz || nm == `QL.MLKEMn256.VecNatSubstLe.of_bounds_same then 150
         else if s.startsWith "_vel_" then 150
         else if s.startsWith "_vs_" then 60
         else if s.startsWith "_vp_" then 6
@@ -2090,7 +2148,26 @@ def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
   let mut chunks : Nat := 0
   let mut defCount : Nat := 0
   let mut prevCut : Nat := 0
-  for cut in cuts do
+  let mut start : Nat := 0
+  let finish := if throughPercent == 100 then cuts.size else
+    (cuts.takeWhile (· ≤ m * throughPercent / 100)).size
+  let mut kept := kept
+  if !key.isAnonymous then
+    if let some c := (sliceCheckpoints.getState (← getEnv)).find? key then
+      unless c.liveEntries == m && c.completedCuts > 0 &&
+          cuts[c.completedCuts - 1]? == some c.lastCut do
+        throwError "checkpoint for {key} does not match the current proof DAG"
+      for (i, e) in c.constants do
+        unless i < c.lastCut do throwError "invalid checkpoint index {i}"
+        constMap := constMap.insert kept[i]!.fvar e
+      start := c.completedCuts
+      prevCut := c.lastCut
+      defCount := c.defs
+      kept := retireSlice kept fvarToIdx lastUse constMap 0 prevCut
+  if throughPercent < 100 then
+    unless start < finish do throwError "no new closed cut at {throughPercent}%"
+    kept := kept.shrink cuts[finish - 1]!
+  for cut in cuts.extract start finish do
     -- Gather all frontier indices `i ∈ [prevCut, cut)` with `lastUse[i] ≥ cut` (not yet in `constMap`)
     let mut frontData : Array Nat := #[]
     let mut frontProof : Array Nat := #[]
@@ -2217,13 +2294,31 @@ def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
         traceLog s!"[vslice #{chunks}/{cuts.size} DONE] cut={cut}/{m} emit={coneEmit} addDecl={t1 - t0}ms"
       else
         traceLog s!"[vslice SKIP] cut={cut}/{m} coneEmit={coneEmit} >= 250000"
+    kept := retireSlice kept fvarToIdx lastUse constMap prevCut cut
     prevCut := cut
+  if throughPercent < 100 then
+    -- Fresh FVarIds differ across module elaborations. Restore by topological
+    -- position and retain the kernel-checked constant or conjunction projection.
+    let mut constants := Array.mkEmpty constMap.size
+    for (fid, e) in constMap do
+      constants := constants.push (fvarToIdx[fid]!, e)
+    let checkpoint : SliceCheckpoint := {
+      key, liveEntries := m, completedCuts := finish, lastCut := prevCut,
+      defs := defCount, constants }
+    modifyEnv fun env => sliceCheckpoints.addEntry env checkpoint
+    return .saved finish cuts.size
   let (finalPf, finalLive, finalEmit, finalHeads) := vWrapConeDepthOnly kept fvarToIdx body constMap 64
   traceLog s!"[vsliced] final PREP: slices={chunks}, defs={defCount}, finalLive={finalLive}, finalEmit={finalEmit} heads=[{finalHeads}]"
   if finalEmit >= 250000 then
     throwError "wrapVecBindingsChunked: finalEmit={finalEmit} >= 250000 (chunks={chunks}, defs={defCount}, finalLive={finalLive})"
   traceLog s!"[vsliced] done: slices={chunks}, defs={defCount}, finalLive={finalLive}, finalEmit={finalEmit}"
-  return (finalPf, finalLive, finalEmit, chunks)
+  return .complete finalPf finalLive finalEmit chunks
+
+def wrapVecBindingsChunked (entries : Array LetEntry) (body : Expr)
+    (sliceStep : Nat := 25000) : MetaM (Expr × Nat × Nat × Nat) := do
+  match ← checkVecSlices entries body sliceStep with
+  | .complete pf lc ec chunks => return (pf, lc, ec, chunks)
+  | .saved .. => throwError "unexpected partial proof"
 
 /-! ## 4. Exported Tactics -/
 

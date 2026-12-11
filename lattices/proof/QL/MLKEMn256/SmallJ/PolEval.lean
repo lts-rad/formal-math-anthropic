@@ -2237,6 +2237,13 @@ partial def fullBoundaryHook (polRef : IO.Ref PolEvalMeta.State) (tv : Expr) :
       let (ea, ha) ← runPolInDepth polRef (proveNatLogBound a)
       let pf := mkApp3 (mkConst ``td_enc_nat_of_le_pow) a (mkNatLit ea) ha
       return some (.const (ea + 2), pf)
+    else if α.isConstOf ``QL.UnaryNumber then
+      let a := args[2]!
+      let nExpr := mkApp (mkConst ``QL.UnaryNumber.n) a
+      let nValue ← DepthCoreMeta.whnfCBN boundaryStop nExpr
+      if let some n := natLit? nValue then
+        return some (.const n, mkApp (mkConst ``td_enc_unaryNumber) a)
+      return none
     else
       let aV ← DepthCoreMeta.whnfCBN boundaryStop args[2]!
       if let some d := matchPolValList? aV then
